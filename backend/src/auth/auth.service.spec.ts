@@ -13,6 +13,7 @@ describe('AuthService', () => {
     },
     userSession: {
       create: jest.fn(),
+      updateMany: jest.fn(),
     },
   }
 
@@ -79,5 +80,18 @@ describe('AuthService', () => {
       service.login({ email: 'person@example.com', password: 'wrong password' }),
     ).rejects.toBeInstanceOf(UnauthorizedException)
     expect(prisma.userSession.create).not.toHaveBeenCalled()
+  })
+
+  it('revokes the session on logout', async () => {
+    const service = new AuthService(prisma as never, passwordService as never)
+
+    await service.logout('session-token')
+
+    expect(prisma.userSession.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ revokedAt: null }),
+        data: expect.objectContaining({ revokedAt: expect.any(Date) }),
+      }),
+    )
   })
 })

@@ -29,7 +29,8 @@ Implementado em `backend/src/auth/`:
 - login com mensagem de erro uniforme e rejeição de utilizadores suspensos;
 - token de sessão aleatório, persistido apenas como hash SHA-256;
 - cookie `HttpOnly`, `SameSite=Lax` e `Secure` em produção;
-- limitação básica de tentativas por IP e rota.
+- limitação básica de tentativas por IP e rota;
+- guard de sessão para `/auth/me` e logout com revogação persistida.
 
 ## Decisões e limites
 
@@ -45,8 +46,8 @@ Implementado em `backend/src/auth/`:
 | `npm --prefix backend run prisma:generate` | PASS |
 | `npm exec prisma validate` com `backend/.env` local | PASS |
 | `npm exec prisma migrate dev -- --name sprint_01_identity` com `backend/.env` local | PASS — base `comecio-db` sincronizada |
-| `npm test` | PASS — 2 suites, 6 testes |
-| Verificação HTTP real de registo/login | PASS — `201`/`200`, sessão persistida e cookie emitido |
+| `npm test` | PASS — 2 suites, 7 testes |
+| Verificação HTTP real do ciclo de sessão | PASS — `201 → 200 → 200 → 200 → 401` |
 | Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
 
 ## Pendências

@@ -1,8 +1,19 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Res, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common'
 import { AuthService } from './auth.service'
 import { AuthRateLimitGuard } from './auth-rate-limit.guard'
 import { LoginDto } from './dto/login.dto'
 import { RegisterDto } from './dto/register.dto'
+import { AuthenticatedRequest, SessionGuard } from './session.guard'
 
 interface HttpResponse {
   setHeader(name: string, value: string): void
@@ -31,5 +42,26 @@ export class AuthController {
     )
 
     return { user: result.user }
+  }
+
+  @Get('me')
+  @UseGuards(SessionGuard)
+  me(@Req() request: AuthenticatedRequest) {
+    return { user: request.user }
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(SessionGuard)
+  async logout(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: HttpResponse,
+  ) {
+    await this.authService.logout(request.sessionToken as string)
+    response.setHeader(
+      'Set-Cookie',
+      'directorio_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax',
+    )
+    return { message: 'Sessão terminada.' }
   }
 }

@@ -82,6 +82,13 @@ export class AuthService {
     }
   }
 
+  async logout(sessionToken: string): Promise<void> {
+    await this.prisma.userSession.updateMany({
+      where: { tokenHash: this.hashSessionToken(sessionToken), revokedAt: null },
+      data: { revokedAt: new Date() },
+    })
+  }
+
   private normalizeEmail(email: string): string {
     return email.trim().toLowerCase()
   }
