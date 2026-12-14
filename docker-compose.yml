@@ -1,0 +1,34 @@
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: directorio
+      POSTGRES_USER: directorio
+      POSTGRES_PASSWORD: directorio_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - directorio-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U directorio -d directorio"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://directorio:directorio_dev@database:5432/directorio?schema=public
+    ports:
+      - "3000:3000"
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  directorio-postgres:

@@ -1,0 +1,19 @@
+# Matriz de rastreabilidade
+
+Estado: PROPOSED; implementação e testes: NOT_RUN. Origem: documento mestre, secções 6, 10–15 e 21.
+
+| Etapa | Decisão | Requisito | Documentação | Tarefa | Sprint | Implementação | Teste | Evidência |
+|---|---|---|---|---|---|---|---|---|
+| 10 | DEC-10-01 acesso básico gratuito | RF01, RF03 | product/PRD.md; business-rules.md | TASK-009 | S6 | PENDING | TEST-ACCEPT-01 | NOT_RUN |
+| 11 | DEC-11-01 denúncias autenticadas | RF13, RF14 | administration/reports-and-moderation.md | TASK-006 | S4 | PENDING | TEST-SEC-01 | NOT_RUN |
+| 12 | DEC-12-01 Skeleton Screens/manutenção | RF19 | product/search-and-discovery.md; operations/observability.md | TASK-005 | S3/S5 | PENDING | TEST-UX-01 | NOT_RUN |
+| 13 | DEC-13-01 stack e monólito modular | RF01–RF20; NFR01–NFR09 | architecture/*; integrations/* | TASK-002/TASK-004/TASK-007 | S1–S3 | PENDING | TEST-INT-01 | NOT_RUN |
+| Sprint 0 | DEC-13-02 frontend React + Vite | NFR01, NFR04, NFR09 | architecture/stack.md; operations/DEV_STARTUP.md | S0 foundation | S0 | IN_PROGRESS | TEST-S0-01 | PENDING |
+| 14 | DEC-14-01 relacional/3FN/integridade | RF04, RF05, RF09, RF15, RF17; NFR03/NFR06/NFR07 | architecture/data-model.md; database-design.md | TASK-002 | S1/S2 | PENDING | TEST-DATA-01 | NOT_RUN |
+| 15 | DEC-15-01 MVP/piloto/lanzamento | RF01–RF20 | product/roadmap.md; roadmap/master-plan.md | TASK-008/TASK-010 | S5/S6 | PENDING | quality/quality-gates.md | NOT_RUN |
+
+## Cadeia operacional
+
+`ETAPA -> DECISÃO -> REQUISITO -> DOCUMENTAÇÃO -> TAREFA -> SPRINT -> IMPLEMENTAÇÃO -> TESTE -> EVIDÊNCIA`.
+
+As linhas acima são a ligação documental e de planeamento; não afirmam que tarefas, sprints, implementação ou testes foram executados. Etapas 1–9 e decisões individuais não recuperadas permanecem `PENDING` até anexação dos registos originais.

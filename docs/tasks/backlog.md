@@ -1,0 +1,21 @@
+# Backlog geral
+
+Estado: PROPOSED; proposta de execução baseada no documento mestre. Sem estimativas aprovadas.
+Origem: pendências das secções 23–24 e fases do roadmap.
+
+| ID | Tipo | Item | Depende de | Estado |
+|---|---|---|---|---|
+| TASK-S0-001 | Fundação | Configurar UX React/Vite, server NestJS, TypeScript e estrutura modular. | DEC-13-02 | REVIEW |
+| TASK-S0-002 | Fundação | Configurar PostgreSQL, Prisma, Docker, Compose e variáveis de ambiente. | TASK-S0-001 | REVIEW |
+| TASK-S0-003 | Qualidade | Configurar build, teste de saúde, Jest, Prisma validate e gates iniciais. | TASK-S0-001/TASK-S0-002 | REVIEW |
+| TASK-S0-004 | Documentação | Registar arranque, evidências e pendências da Sprint 0. | TASK-S0-001–003 | REVIEW |
+| TASK-001 | Produto | Recuperar Etapas 1–10 e completar rastreabilidade. | acesso aos registos | BLOCKED |
+| TASK-002 | Arquitectura | Fechar DER físico, dicionário e schema Prisma. | TASK-001 | BACKLOG |
+| TASK-003 | Segurança | Matriz de papéis, permissões e fluxos de sessão. | TASK-002 | BACKLOG |
+| TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | BACKLOG |
+| TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
+| TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | BACKLOG |
+| TASK-007 | Operação | Object storage público/privado, ambientes e pipeline. | TASK-002 | BACKLOG |
+| TASK-008 | Qualidade | Testes funcional, integração, segurança, integridade e recuperação. | TASK-004–007 | BACKLOG |
+| TASK-009 | Produto | Termos, privacidade, critérios e suporte. | validação legal | BLOCKED |
+| TASK-010 | Lançamento | Piloto Maputo/Matola, medição e correcções. | TASK-008/009 | BACKLOG |
