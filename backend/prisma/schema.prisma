@@ -37,18 +37,32 @@ enum AuditResult {
   FAILURE
 }
 
+enum ProductRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AdministrativeLocationType {
+  PROVINCE
+  DISTRICT
+  LOCALITY
+}
+
 model User {
-  id           String       @id @default(uuid()) @db.Uuid
-  email        String       @unique @db.VarChar(320)
-  passwordHash String       @map("password_hash") @db.VarChar(255)
-  fullName     String       @map("full_name") @db.VarChar(160)
-  status       UserStatus   @default(ACTIVE)
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
-  sessions     UserSession[]
-  roles        UserRole[]
-  memberships  SupplierMembership[]
-  auditLogs    AuditLog[]
+  id                      String               @id @default(uuid()) @db.Uuid
+  email                   String               @unique @db.VarChar(320)
+  passwordHash            String               @map("password_hash") @db.VarChar(255)
+  fullName                String               @map("full_name") @db.VarChar(160)
+  status                  UserStatus           @default(ACTIVE)
+  createdAt               DateTime             @default(now()) @map("created_at")
+  updatedAt               DateTime             @updatedAt @map("updated_at")
+  sessions                UserSession[]
+  roles                   UserRole[]
+  memberships             SupplierMembership[]
+  auditLogs               AuditLog[]
+  productRequests         ProductRequest[]     @relation("ProductRequestRequester")
+  reviewedProductRequests ProductRequest[]     @relation("ProductRequestReviewer")
 
   @@map("users")
 }
@@ -108,28 +122,30 @@ model RolePermission {
 }
 
 model Supplier {
-  id          String              @id @default(uuid()) @db.Uuid
-  displayName String              @map("display_name") @db.VarChar(160)
-  legalName   String?             @map("legal_name") @db.VarChar(200)
-  status      SupplierStatus      @default(DRAFT)
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
+  id          String               @id @default(uuid()) @db.Uuid
+  displayName String               @map("display_name") @db.VarChar(160)
+  legalName   String?              @map("legal_name") @db.VarChar(200)
+  status      SupplierStatus       @default(DRAFT)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
   memberships SupplierMembership[]
+  locations   SupplierLocation[]
+  supplyAreas SupplierSupplyArea[]
 
   @@index([status, displayName])
   @@map("suppliers")
 }
 
 model SupplierMembership {
-  id         String                  @id @default(uuid()) @db.Uuid
-  userId     String                  @map("user_id") @db.Uuid
-  supplierId String                  @map("supplier_id") @db.Uuid
+  id         String                 @id @default(uuid()) @db.Uuid
+  userId     String                 @map("user_id") @db.Uuid
+  supplierId String                 @map("supplier_id") @db.Uuid
   role       SupplierMembershipRole
-  status     MembershipStatus        @default(PENDING)
-  createdAt  DateTime                @default(now()) @map("created_at")
-  updatedAt  DateTime                @updatedAt @map("updated_at")
-  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  supplier   Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  status     MembershipStatus       @default(PENDING)
+  createdAt  DateTime               @default(now()) @map("created_at")
+  updatedAt  DateTime               @updatedAt @map("updated_at")
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplier   Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 
   @@unique([userId, supplierId])
   @@index([supplierId, status])
@@ -137,18 +153,129 @@ model SupplierMembership {
 }
 
 model AuditLog {
-  id         String      @id @default(uuid()) @db.Uuid
-  actorUserId String?    @map("actor_user_id") @db.Uuid
-  action     String      @db.VarChar(120)
-  entityType String      @map("entity_type") @db.VarChar(120)
-  entityId   String?     @map("entity_id") @db.VarChar(120)
-  result     AuditResult
-  beforeData Json?       @map("before_data")
-  afterData  Json?       @map("after_data")
-  occurredAt DateTime    @default(now()) @map("occurred_at")
-  actor      User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  id          String      @id @default(uuid()) @db.Uuid
+  actorUserId String?     @map("actor_user_id") @db.Uuid
+  action      String      @db.VarChar(120)
+  entityType  String      @map("entity_type") @db.VarChar(120)
+  entityId    String?     @map("entity_id") @db.VarChar(120)
+  result      AuditResult
+  beforeData  Json?       @map("before_data")
+  afterData   Json?       @map("after_data")
+  occurredAt  DateTime    @default(now()) @map("occurred_at")
+  actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([entityType, entityId, occurredAt])
   @@index([actorUserId, occurredAt])
   @@map("audit_logs")
+}
+
+model Category {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @db.VarChar(120)
+  slug        String     @unique @db.VarChar(140)
+  description String?    @db.VarChar(500)
+  parentId    String?    @map("parent_id") @db.Uuid
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Category[] @relation("CategoryHierarchy")
+  products    Product[]
+
+  @@index([parentId, isActive])
+  @@map("categories")
+}
+
+model UnitOfMeasure {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique @db.VarChar(80)
+  symbol    String    @unique @db.VarChar(20)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  products  Product[]
+
+  @@map("units_of_measure")
+}
+
+model Product {
+  id          String         @id @default(uuid()) @db.Uuid
+  categoryId  String         @map("category_id") @db.Uuid
+  unitId      String?        @map("unit_id") @db.Uuid
+  name        String         @db.VarChar(160)
+  slug        String         @unique @db.VarChar(180)
+  description String?        @db.VarChar(500)
+  isActive    Boolean        @default(true) @map("is_active")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  category    Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  unit        UnitOfMeasure? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId, isActive])
+  @@map("products")
+}
+
+model ProductRequest {
+  id            String               @id @default(uuid()) @db.Uuid
+  requestedById String?              @map("requested_by_id") @db.Uuid
+  reviewedById  String?              @map("reviewed_by_id") @db.Uuid
+  name          String               @db.VarChar(160)
+  description   String?              @db.VarChar(500)
+  status        ProductRequestStatus @default(PENDING)
+  reviewNotes   String?              @map("review_notes") @db.VarChar(500)
+  createdAt     DateTime             @default(now()) @map("created_at")
+  reviewedAt    DateTime?            @map("reviewed_at")
+  requestedBy   User?                @relation("ProductRequestRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  reviewedBy    User?                @relation("ProductRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("product_requests")
+}
+
+model AdministrativeLocation {
+  id          String                     @id @default(uuid()) @db.Uuid
+  parentId    String?                    @map("parent_id") @db.Uuid
+  type        AdministrativeLocationType
+  name        String                     @db.VarChar(120)
+  code        String                     @unique @db.VarChar(40)
+  isActive    Boolean                    @default(true) @map("is_active")
+  createdAt   DateTime                   @default(now()) @map("created_at")
+  updatedAt   DateTime                   @updatedAt @map("updated_at")
+  parent      AdministrativeLocation?    @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    AdministrativeLocation[]   @relation("LocationHierarchy")
+  suppliers   SupplierLocation[]
+  supplyAreas SupplierSupplyArea[]
+
+  @@index([parentId, type, isActive])
+  @@map("administrative_locations")
+}
+
+model SupplierLocation {
+  id         String                 @id @default(uuid()) @db.Uuid
+  supplierId String                 @map("supplier_id") @db.Uuid
+  locationId String                 @map("location_id") @db.Uuid
+  name       String                 @db.VarChar(160)
+  address    String?                @db.VarChar(300)
+  isPrimary  Boolean                @default(false) @map("is_primary")
+  createdAt  DateTime               @default(now()) @map("created_at")
+  updatedAt  DateTime               @updatedAt @map("updated_at")
+  supplier   Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  location   AdministrativeLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([supplierId, name])
+  @@index([locationId])
+  @@map("supplier_locations")
+}
+
+model SupplierSupplyArea {
+  id         String                 @id @default(uuid()) @db.Uuid
+  supplierId String                 @map("supplier_id") @db.Uuid
+  locationId String                 @map("location_id") @db.Uuid
+  notes      String?                @db.VarChar(300)
+  createdAt  DateTime               @default(now()) @map("created_at")
+  supplier   Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  location   AdministrativeLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@unique([supplierId, locationId])
+  @@index([locationId])
+  @@map("supplier_supply_areas")
 }
