@@ -36,6 +36,7 @@ Ofertas, origem por oferta, disponibilidade, filtros públicos e pesquisa perman
 | `npm exec prisma validate` | PASS |
 | `npm exec prisma migrate dev -- --name sprint_02_catalog_location` | PASS — aplicada em `comecio-db` |
 | Teste unitário do serviço de catálogo | PASS — 2 testes |
+| Teste HTTP real de catálogo e aprovação | PASS — `201/201/200/200/200` |
 | Backend build | PASS |
 
 ## Pendências
