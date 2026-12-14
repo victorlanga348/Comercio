@@ -5,18 +5,18 @@ Estado: APPROVED para Sprint 0; comandos mantêm-se sujeitos à evolução da st
 Pré-requisitos: Node.js 24+, npm 11+, Docker e Git.
 
 ```powershell
-Copy-Item server/.env.example server/.env
-npm --prefix UX install
-npm --prefix server install
+Copy-Item backend/.env.example backend/.env
+npm --prefix frontend install
+npm --prefix backend install
 docker compose up -d database
-npm --prefix server run prisma:generate
-npm --prefix server run start:dev
+npm --prefix backend run prisma:generate
+npm --prefix backend run start:dev
 ```
 
 Em outro terminal:
 
 ```powershell
-npm --prefix UX run dev
+npm --prefix frontend run dev
 ```
 
 Verificar `http://localhost:3000/api/health` e abrir o endereço Vite apresentado no terminal. O modelo de domínio e migrações serão preparados na Sprint 1; não executar migrações de negócio nesta sprint.

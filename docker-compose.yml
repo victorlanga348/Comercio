@@ -16,9 +16,9 @@ services:
       timeout: 5s
       retries: 5
 
-  server:
+  backend:
     build:
-      context: ./server
+      context: ./backend
     restart: unless-stopped
     environment:
       NODE_ENV: development

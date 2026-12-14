@@ -11,9 +11,9 @@ Origem: sprint-plan.md, confirmação do proprietário do projecto e execução 
 
 ## Concluído
 
-- Criámos UX/ com Vite, React, TypeScript, .env.example, Dockerfile e uma página técnica inicial.
-- Criámos server/ com NestJS, ConfigModule, bootstrap, endpoint GET /api/health, teste unitário e Dockerfile.
-- Criámos configuração inicial do Prisma e PostgreSQL, sem modelo de domínio antes da Sprint 1.
+- Criámos frontend/ com Vite, React, TypeScript, .env.example, Dockerfile e uma página técnica inicial.
+- Criámos backend/ com NestJS, ConfigModule, bootstrap, endpoint GET /api/health, teste unitário e Dockerfile.
+- Criámos configuração inicial do Prisma e PostgreSQL; o modelo de identidade começou na Sprint 1.
 - Criámos docker-compose.yml com PostgreSQL e serviço backend, healthcheck e volume local.
 - Configurámos TypeScript, Jest, variáveis de ambiente, .gitignore e documentação de arranque.
 
@@ -21,11 +21,11 @@ Origem: sprint-plan.md, confirmação do proprietário do projecto e execução 
 
 | Evidência | Resultado |
 |---|---|
-| npm --prefix UX run build | PASS |
-| npm --prefix server run build | PASS |
-| npm --prefix server test -- --passWithNoTests | PASS — 1 teste |
-| npm --prefix server run prisma:validate | PASS |
-| npm --prefix server audit --omit=dev --audit-level=high | PASS — 0 vulnerabilidades de produção altas |
+| npm --prefix frontend run build | PASS |
+| npm --prefix backend run build | PASS |
+| npm --prefix backend test -- --passWithNoTests | PASS — 1 teste |
+| npm --prefix backend run prisma:validate | PASS |
+| npm --prefix backend audit --omit=dev --audit-level=high | PASS — 0 vulnerabilidades de produção altas |
 | docker compose config | PASS |
 | GET http://localhost:3000/api/health | PASS — serviço respondeu status: ok |
 | Verificação de .env local | PASS — nenhum .env privado criado/versionado |
