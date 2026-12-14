@@ -35,7 +35,7 @@ As relações usam UUID, chaves únicas, índices, `NOT NULL` por padrão do Pri
 | `npm --prefix backend run prisma:generate` | PASS |
 | `DATABASE_URL=<URL local> npm --prefix backend run prisma:validate` | PASS |
 | Testes comportamentais de autenticação/autorização | NOT_RUN — endpoints ainda não implementados |
-| Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop/PostgreSQL local indisponível nesta execução |
+| Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
 
 ## Pendências
 
