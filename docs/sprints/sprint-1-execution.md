@@ -21,6 +21,16 @@ Incluído em `backend/prisma/schema.prisma`:
 
 As relações usam UUID, chaves únicas, índices, `NOT NULL` por padrão do Prisma e `onDelete` explícito. O campo `passwordHash` não aceita passwords em texto simples por contrato de persistência.
 
+### S1-T002 — Registo, login e sessão HttpOnly
+
+Implementado em `backend/src/auth/`:
+
+- registo com email normalizado, validação de DTO e password hash com `scrypt`;
+- login com mensagem de erro uniforme e rejeição de utilizadores suspensos;
+- token de sessão aleatório, persistido apenas como hash SHA-256;
+- cookie `HttpOnly`, `SameSite=Lax` e `Secure` em produção;
+- limitação básica de tentativas por IP e rota.
+
 ## Decisões e limites
 
 - O primeiro modelo usa apenas estados necessários para a identidade e associação; estados de verificação, catálogo, ofertas e denúncias serão definidos nas respectivas sprints.
@@ -35,11 +45,13 @@ As relações usam UUID, chaves únicas, índices, `NOT NULL` por padrão do Pri
 | `npm --prefix backend run prisma:generate` | PASS |
 | `npm exec prisma validate` com `backend/.env` local | PASS |
 | `npm exec prisma migrate dev -- --name sprint_01_identity` com `backend/.env` local | PASS — base `comecio-db` sincronizada |
-| Testes comportamentais de autenticação/autorização | NOT_RUN — endpoints ainda não implementados |
+| `npm test` | PASS — 2 suites, 6 testes |
+| Verificação HTTP real de registo/login | PASS — `201`/`200`, sessão persistida e cookie emitido |
 | Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
 
 ## Pendências
 
 - Fechar a política de credenciais e sessões.
-- Implementar registo/login, cookies HttpOnly e autorização no servidor.
+- Implementar autorização de rotas privadas e gestão de membros de fornecedores.
+- Confirmar política final de expiração de sessão, recuperação de conta e MFA.
 - Actualizar o relatório da sprint após os testes reais e revisão.
