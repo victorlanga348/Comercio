@@ -26,20 +26,20 @@ As relações usam UUID, chaves únicas, índices, `NOT NULL` por padrão do Pri
 - O primeiro modelo usa apenas estados necessários para a identidade e associação; estados de verificação, catálogo, ofertas e denúncias serão definidos nas respectivas sprints.
 - A matriz fina de permissões, delegação e separação de funções continua pendente de aprovação em `docs/administration/roles-and-permissions.md`.
 - Recuperação de conta, MFA e política final de expiração de sessão continuam pendentes, conforme `docs/integrations/authentication.md`.
-- A migração versionada e os testes de integração PostgreSQL são o próximo incremento da S1; não foram simulados por mocks.
+- A migração versionada foi aplicada numa base PostgreSQL real; os testes HTTP de autenticação continuam no próximo incremento da S1.
 
 ## Evidências
 
 | Validação | Resultado |
 |---|---|
 | `npm --prefix backend run prisma:generate` | PASS |
-| `DATABASE_URL=<URL local> npm --prefix backend run prisma:validate` | PASS |
+| `npm exec prisma validate` com `backend/.env` local | PASS |
+| `npm exec prisma migrate dev -- --name sprint_01_identity` com `backend/.env` local | PASS — base `comecio-db` sincronizada |
 | Testes comportamentais de autenticação/autorização | NOT_RUN — endpoints ainda não implementados |
 | Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
 
 ## Pendências
 
 - Fechar a política de credenciais e sessões.
-- Criar migração Prisma reproduzível e teste de integridade com PostgreSQL.
 - Implementar registo/login, cookies HttpOnly e autorização no servidor.
 - Actualizar o relatório da sprint após os testes reais e revisão.
