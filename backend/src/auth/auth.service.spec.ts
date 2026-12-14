@@ -15,6 +15,7 @@ describe('AuthService', () => {
       create: jest.fn(),
       updateMany: jest.fn(),
     },
+    auditLog: { create: jest.fn() },
   }
 
   beforeEach(() => jest.clearAllMocks())

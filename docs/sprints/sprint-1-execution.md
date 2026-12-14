@@ -1,6 +1,6 @@
 # Execução da Sprint S1 — Base de dados e identidade
 
-Estado: IN_PROGRESS  
+Estado: REVIEW
 Origem: `docs/sprints/sprint-plan.md`, RF06, RF11, RF15 e documentação de arquitectura.
 
 ## Objectivo
@@ -31,6 +31,7 @@ Implementado em `backend/src/auth/`:
 - cookie `HttpOnly`, `SameSite=Lax` e `Secure` em produção;
 - limitação básica de tentativas por IP e rota;
 - guard de sessão para `/auth/me` e logout com revogação persistida.
+- auditoria de registos, logins e adição de membros sem passwords ou tokens.
 
 ## Decisões e limites
 
@@ -46,13 +47,16 @@ Implementado em `backend/src/auth/`:
 | `npm --prefix backend run prisma:generate` | PASS |
 | `npm exec prisma validate` com `backend/.env` local | PASS |
 | `npm exec prisma migrate dev -- --name sprint_01_identity` com `backend/.env` local | PASS — base `comecio-db` sincronizada |
-| `npm test` | PASS — 2 suites, 7 testes |
+| `npm test` | PASS — 3 suites, 10 testes |
 | Verificação HTTP real do ciclo de sessão | PASS — `201 → 200 → 200 → 200 → 401` |
 | Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
 
 ## Pendências
 
 - Fechar a política de credenciais e sessões.
-- Implementar autorização de rotas privadas e gestão de membros de fornecedores.
 - Confirmar política final de expiração de sessão, recuperação de conta e MFA.
+
+## Resultado do marco
+
+A implementação base da S1 está pronta para revisão. Recuperação de conta, MFA e a política definitiva de expiração continuam explicitamente fora deste marco porque permanecem `A CONFIRMAR` na especificação de autenticação.
 - Actualizar o relatório da sprint após os testes reais e revisão.

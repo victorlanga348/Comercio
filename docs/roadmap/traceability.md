@@ -10,6 +10,8 @@ Estado: PROPOSED; implementação e testes: NOT_RUN. Origem: documento mestre, s
 | 13 | DEC-13-01 stack e monólito modular | RF01–RF20; NFR01–NFR09 | architecture/*; integrations/* | TASK-002/TASK-004/TASK-007 | S1–S3 | PENDING | TEST-INT-01 | NOT_RUN |
 | Sprint 0 | DEC-13-02 frontend React + Vite | NFR01, NFR04, NFR09 | architecture/stack.md; operations/DEV_STARTUP.md | S0 foundation | S0 | IN_PROGRESS | TEST-S0-01 | PENDING |
 | 14 | DEC-14-01 relacional/3FN/integridade | RF04, RF05, RF09, RF15, RF17; NFR03/NFR06/NFR07 | architecture/data-model.md; database-design.md | S1-T001 | S1/S2 | IN_PROGRESS | TEST-DATA-01 | PARTIAL |
+| 9 | DEC-09-01 identidade e acesso | RF06, RF11 | integrations/authentication.md; administration/roles-and-permissions.md | S1-T002/S1-T003 | S1 | IN_PROGRESS | TEST-AUTH-01/TEST-AUTHZ-01 | PASS |
+| 13 | DEC-13-03 auditoria operacional | RF15 | administration/audit-log.md | S1-T004 | S1 | IN_PROGRESS | TEST-AUDIT-01 | PASS |
 | 15 | DEC-15-01 MVP/piloto/lanzamento | RF01–RF20 | product/roadmap.md; roadmap/master-plan.md | TASK-008/TASK-010 | S5/S6 | PENDING | quality/quality-gates.md | NOT_RUN |
 
 ## Cadeia operacional

@@ -50,6 +50,16 @@ export class AuthService {
       },
     })
 
+    await this.prisma.auditLog.create({
+      data: {
+        action: 'USER_REGISTERED',
+        entityType: 'USER',
+        entityId: user.id,
+        result: 'SUCCESS',
+        afterData: { email: user.email, fullName: user.fullName },
+      },
+    })
+
     return this.toPublicUser(user)
   }
 
@@ -72,6 +82,16 @@ export class AuthService {
         userId: user.id,
         tokenHash: this.hashSessionToken(sessionToken),
         expiresAt,
+      },
+    })
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: user.id,
+        action: 'USER_LOGIN',
+        entityType: 'USER',
+        entityId: user.id,
+        result: 'SUCCESS',
       },
     })
 
