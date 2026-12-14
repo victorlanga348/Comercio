@@ -1,9 +1,10 @@
-import { ForbiddenException, Injectable } from '@nestjs/common'
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateCategoryDto } from './dto/create-category.dto'
 import { CreateLocationDto } from './dto/create-location.dto'
 import { CreateProductRequestDto } from './dto/create-product-request.dto'
 import { CreateProductDto } from './dto/create-product.dto'
+import { ReviewProductRequestDto } from './dto/review-product-request.dto'
 
 @Injectable()
 export class CatalogService {
@@ -51,6 +52,39 @@ export class CatalogService {
       data: { requestedById, ...input },
     })
     await this.audit(requestedById, 'CATALOG_PRODUCT_REQUESTED', 'PRODUCT_REQUEST', request.id, input)
+    return request
+  }
+
+  async listProductRequests(actorUserId: string) {
+    await this.assertAdministrator(actorUserId)
+    return this.prisma.productRequest.findMany({
+      orderBy: { createdAt: 'asc' },
+      include: {
+        requestedBy: { select: { id: true, email: true, fullName: true } },
+        reviewedBy: { select: { id: true, email: true, fullName: true } },
+      },
+    })
+  }
+
+  async reviewProductRequest(
+    actorUserId: string,
+    requestId: string,
+    input: ReviewProductRequestDto,
+  ) {
+    await this.assertAdministrator(actorUserId)
+    const existing = await this.prisma.productRequest.findUnique({ where: { id: requestId } })
+    if (!existing) throw new NotFoundException('Pedido de produto não encontrado.')
+
+    const request = await this.prisma.productRequest.update({
+      where: { id: requestId },
+      data: {
+        status: input.status,
+        reviewNotes: input.reviewNotes,
+        reviewedById: actorUserId,
+        reviewedAt: new Date(),
+      },
+    })
+    await this.audit(actorUserId, 'CATALOG_PRODUCT_REQUEST_REVIEWED', 'PRODUCT_REQUEST', request.id, input)
     return request
   }
 
