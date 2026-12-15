@@ -15,7 +15,8 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 | TASK-003 | Segurança | Matriz de papéis, permissões e fluxos de sessão. | TASK-002 | DONE |
 | S1-T003 | Fecho | Revalidar identidade, sessões, autorização e auditoria; documentar limites e pendências. | TASK-002/TASK-003 | DONE |
 | S2-T003 | Fecho | Validar catálogo, localização, pedidos e autorização por HTTP; preparar o fecho documental da S2. | TASK-004 | DONE |
-| TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | BACKLOG |
+| S3-T001–S3-T005 | Fecho | Implementar e validar gestão de fornecedores, estados, privacidade, auditoria e alterações críticas. | S2-T003 | DONE — proprietário validou em 2026-12-15 |
+| TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | REVIEW — S3 pronta para validação |
 | TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
 | TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | BACKLOG |
 | TASK-007 | Operação | Object storage público/privado, ambientes e pipeline. | TASK-002 | BACKLOG |

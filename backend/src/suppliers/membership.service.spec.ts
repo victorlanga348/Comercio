@@ -11,7 +11,9 @@ describe('MembershipService', () => {
       update: jest.fn(),
     },
     user: { findUnique: jest.fn() },
+    supplier: { findUnique: jest.fn() },
     auditLog: { create: jest.fn() },
+    $transaction: jest.fn(),
   }
 
   beforeEach(() => jest.clearAllMocks())
@@ -22,6 +24,7 @@ describe('MembershipService', () => {
       .mockResolvedValueOnce({ role: 'OWNER', status: 'ACTIVE' })
       .mockResolvedValueOnce(null)
     prisma.user.findUnique.mockResolvedValue({ id: 'member-1' })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
     prisma.supplierMembership.create.mockResolvedValue({
       id: 'membership-1',
       role: 'EDITOR',

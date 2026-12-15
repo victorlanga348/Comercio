@@ -39,6 +39,10 @@ export class MembershipService {
       throw new ForbiddenException('Apenas administradores podem atribuir proprietários.')
     }
 
+    if (context.isAdmin) {
+      const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } })
+      if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    }
     const user = await this.prisma.user.findUnique({ where: { id: input.userId } })
     if (!user) throw new NotFoundException('Utilizador não encontrado.')
 
@@ -47,30 +51,14 @@ export class MembershipService {
     })
     if (existing) throw new ConflictException('O utilizador já pertence a este fornecedor.')
 
-    const membership = await this.prisma.supplierMembership.create({
-      data: {
-        supplierId,
-        userId: input.userId,
-        role: input.role,
-        status: 'ACTIVE',
-      },
-      include: {
-        user: { select: { id: true, email: true, fullName: true, status: true } },
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const membership = await tx.supplierMembership.create({
+        data: { supplierId, userId: input.userId, role: input.role, status: 'ACTIVE' },
+        include: { user: { select: { id: true, email: true, fullName: true, status: true } } },
+      })
+      await tx.auditLog.create({ data: { actorUserId, action: 'SUPPLIER_MEMBER_ADDED', entityType: 'SUPPLIER_MEMBERSHIP', entityId: membership.id, result: 'SUCCESS', afterData: { supplierId, userId: input.userId, role: input.role } } })
+      return membership
     })
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorUserId,
-        action: 'SUPPLIER_MEMBER_ADDED',
-        entityType: 'SUPPLIER_MEMBERSHIP',
-        entityId: membership.id,
-        result: 'SUCCESS',
-        afterData: { supplierId, userId: input.userId, role: input.role },
-      },
-    })
-
-    return membership
   }
 
   private async assertCanManage(actorUserId: string, supplierId: string): Promise<ManagementContext> {

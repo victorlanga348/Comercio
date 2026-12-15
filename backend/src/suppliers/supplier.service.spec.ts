@@ -1,0 +1,78 @@
+import { ForbiddenException } from '@nestjs/common'
+import { SupplierService } from './supplier.service'
+
+describe('SupplierService', () => {
+  const prisma = {
+    supplier: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    supplierMembership: { create: jest.fn(), findFirst: jest.fn() },
+    supplierContact: { create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
+    supplierType: { findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn() },
+    supplierTypeAssignment: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn() },
+    auditLog: { create: jest.fn() },
+    userRole: { findFirst: jest.fn() },
+    supplierChangeRequest: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn(),
+  }
+
+  beforeEach(() => jest.clearAllMocks())
+
+  it('creates a draft supplier and makes the requester its active owner', async () => {
+    prisma.supplier.create.mockResolvedValue({ id: 'supplier-1', status: 'DRAFT' })
+    prisma.supplierMembership.create.mockResolvedValue({})
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+    const service = new SupplierService(prisma as never)
+
+    await expect(service.create('user-1', { displayName: 'Fornecedor Um' })).resolves.toMatchObject({
+      id: 'supplier-1',
+      status: 'DRAFT',
+    })
+    expect(prisma.supplierMembership.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ userId: 'user-1', role: 'OWNER', status: 'ACTIVE' }),
+    }))
+  })
+
+  it('rejects management by a member of another supplier', async () => {
+    prisma.userRole.findFirst.mockResolvedValue(null)
+    prisma.supplierMembership.findFirst.mockResolvedValue(null)
+    const service = new SupplierService(prisma as never)
+
+    await expect(service.update('user-2', 'supplier-1', { displayName: 'Tentativa' }))
+      .rejects.toBeInstanceOf(ForbiddenException)
+  })
+
+  it('does not publish a supplier without administrative approval', async () => {
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'DRAFT' })
+    prisma.supplierMembership.findFirst.mockResolvedValue({ role: 'OWNER', status: 'ACTIVE' })
+    const service = new SupplierService(prisma as never)
+
+    await expect(service.publicProfile('supplier-1')).resolves.toBeNull()
+  })
+
+  it('allows an administrator to suspend and reactivate an approved supplier', async () => {
+    prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'APPROVED' })
+    prisma.supplier.update.mockResolvedValue({ id: 'supplier-1', status: 'SUSPENDED' })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+    const service = new SupplierService(prisma as never)
+
+    await expect(service.changeState('admin-1', 'supplier-1', 'SUSPENDED', 'Revisão necessária'))
+      .resolves.toMatchObject({ status: 'SUSPENDED' })
+  })
+
+  it('reviews a pending critical change and applies only allowed supplier fields', async () => {
+    prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
+    prisma.supplierChangeRequest.findUnique.mockResolvedValue({
+      id: 'change-1', supplierId: 'supplier-1', status: 'PENDING',
+      afterData: { displayName: 'Nome novo', status: 'SUSPENDED', ignored: 'campo' },
+    })
+    prisma.supplierChangeRequest.update.mockResolvedValue({ id: 'change-1', status: 'APPROVED' })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+    const service = new SupplierService(prisma as never)
+
+    await expect(service.reviewChange('admin-1', 'change-1', { status: 'APPROVED' }))
+      .resolves.toMatchObject({ status: 'APPROVED' })
+    expect(prisma.supplier.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { displayName: 'Nome novo' },
+    }))
+  })
+})

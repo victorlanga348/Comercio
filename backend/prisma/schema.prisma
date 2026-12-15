@@ -43,6 +43,12 @@ enum ProductRequestStatus {
   REJECTED
 }
 
+enum SupplierChangeRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum AdministrativeLocationType {
   PROVINCE
   DISTRICT
@@ -63,6 +69,8 @@ model User {
   auditLogs               AuditLog[]
   productRequests         ProductRequest[]     @relation("ProductRequestRequester")
   reviewedProductRequests ProductRequest[]     @relation("ProductRequestReviewer")
+  supplierChangeRequests  SupplierChangeRequest[] @relation("SupplierChangeRequestRequester")
+  reviewedSupplierChanges  SupplierChangeRequest[] @relation("SupplierChangeRequestReviewer")
 
   @@map("users")
 }
@@ -131,6 +139,9 @@ model Supplier {
   memberships SupplierMembership[]
   locations   SupplierLocation[]
   supplyAreas SupplierSupplyArea[]
+  types       SupplierTypeAssignment[]
+  contacts    SupplierContact[]
+  changeRequests SupplierChangeRequest[] @relation("SupplierChangeRequests")
 
   @@index([status, displayName])
   @@map("suppliers")
@@ -278,4 +289,59 @@ model SupplierSupplyArea {
   @@unique([supplierId, locationId])
   @@index([locationId])
   @@map("supplier_supply_areas")
+}
+
+model SupplierType {
+  id          String                    @id @default(uuid()) @db.Uuid
+  name        String                    @unique @db.VarChar(120)
+  description String?                   @db.VarChar(300)
+  isActive    Boolean                   @default(true) @map("is_active")
+  assignments SupplierTypeAssignment[]
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  updatedAt   DateTime                  @updatedAt @map("updated_at")
+
+  @@map("supplier_types")
+}
+
+model SupplierTypeAssignment {
+  supplierId     String       @map("supplier_id") @db.Uuid
+  supplierTypeId String       @map("supplier_type_id") @db.Uuid
+  supplier       Supplier     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplierType   SupplierType @relation(fields: [supplierTypeId], references: [id], onDelete: Restrict)
+
+  @@id([supplierId, supplierTypeId])
+  @@map("supplier_type_assignments")
+}
+
+model SupplierContact {
+  id              String   @id @default(uuid()) @db.Uuid
+  supplierId      String   @map("supplier_id") @db.Uuid
+  label           String   @db.VarChar(80)
+  value           String   @db.VarChar(200)
+  isPublic        Boolean  @default(false) @map("is_public")
+  supplier        Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([supplierId, isPublic])
+  @@map("supplier_contacts")
+}
+
+model SupplierChangeRequest {
+  id           String                       @id @default(uuid()) @db.Uuid
+  supplierId   String                       @map("supplier_id") @db.Uuid
+  requestedById String                      @map("requested_by_id") @db.Uuid
+  reviewedById String?                      @map("reviewed_by_id") @db.Uuid
+  status       SupplierChangeRequestStatus  @default(PENDING)
+  beforeData   Json                         @map("before_data")
+  afterData    Json                         @map("after_data")
+  reviewNotes  String?                      @map("review_notes") @db.VarChar(500)
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  reviewedAt   DateTime?                    @map("reviewed_at")
+  supplier     Supplier                     @relation("SupplierChangeRequests", fields: [supplierId], references: [id], onDelete: Cascade)
+  requestedBy  User                         @relation("SupplierChangeRequestRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedBy   User?                        @relation("SupplierChangeRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([supplierId, status, createdAt])
+  @@map("supplier_change_requests")
 }

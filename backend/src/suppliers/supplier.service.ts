@@ -1,0 +1,281 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { Prisma, SupplierStatus } from '@prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import { CreateContactDto } from './dto/create-contact.dto'
+import { CreateSupplierDto } from './dto/create-supplier.dto'
+import { UpdateSupplierDto } from './dto/update-supplier.dto'
+import { UpdateContactDto } from './dto/update-contact.dto'
+import { SupplierTypeDto } from './dto/supplier-type.dto'
+import { ReviewChangeDto } from './dto/review-change.dto'
+
+type SupplierInput = CreateSupplierDto | UpdateSupplierDto
+
+@Injectable()
+export class SupplierService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(actorUserId: string, input: CreateSupplierDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const supplier = await tx.supplier.create({ data: input })
+      await tx.supplierMembership.create({
+        data: { supplierId: supplier.id, userId: actorUserId, role: 'OWNER', status: 'ACTIVE' },
+      })
+      await this.audit(tx, actorUserId, 'SUPPLIER_CREATED', 'SUPPLIER', supplier.id, input)
+      return supplier
+    })
+  }
+
+  async publicProfile(supplierId: string) {
+    const supplier = await this.prisma.supplier.findUnique({
+      where: { id: supplierId, status: 'APPROVED' },
+      select: {
+        id: true,
+        displayName: true,
+        legalName: true,
+        status: true,
+        contacts: { where: { isPublic: true }, select: { id: true, label: true, value: true } },
+        locations: {
+          select: {
+            id: true, name: true, address: true, isPrimary: true,
+            location: { select: { id: true, name: true, code: true, type: true } },
+          },
+        },
+        types: { select: { supplierType: { select: { id: true, name: true, isActive: true } } } },
+      },
+    })
+    return supplier?.status === 'APPROVED' ? supplier : null
+  }
+
+  listTypes() {
+    return this.prisma.supplierType.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } })
+  }
+
+  async createType(actorUserId: string, input: SupplierTypeDto) {
+    await this.assertAdministrator(actorUserId)
+    return this.prisma.$transaction(async (tx) => {
+      const type = await tx.supplierType.create({ data: input })
+      await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_CREATED', 'SUPPLIER_TYPE', type.id, input)
+      return type
+    })
+  }
+
+  async manage(actorUserId: string, supplierId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const supplier = await this.prisma.supplier.findUnique({
+      where: { id: supplierId },
+      include: { contacts: true, locations: { include: { location: true } }, types: true },
+    })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    return supplier
+  }
+
+  async update(actorUserId: string, supplierId: string, input: UpdateSupplierDto) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId } })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+
+    const data = this.supplierData(input)
+    if (Object.keys(data).length === 0) throw new BadRequestException('Indique pelo menos uma alteração.')
+    if (supplier.status === 'APPROVED') {
+      return this.prisma.$transaction(async (tx) => {
+        const request = await tx.supplierChangeRequest.create({
+          data: { supplierId, requestedById: actorUserId, status: 'PENDING', beforeData: this.json(supplier), afterData: this.json({ ...supplier, ...data }) },
+        })
+        await this.audit(tx, actorUserId, 'SUPPLIER_CHANGE_REQUESTED', 'SUPPLIER_CHANGE_REQUEST', request.id, data)
+        return request
+      })
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.supplier.update({ where: { id: supplierId }, data })
+      await this.audit(tx, actorUserId, 'SUPPLIER_UPDATED', 'SUPPLIER', supplierId, data, supplier)
+      return updated
+    })
+  }
+
+  async addContact(actorUserId: string, supplierId: string, input: CreateContactDto) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    return this.prisma.$transaction(async (tx) => {
+      const contact = await tx.supplierContact.create({ data: { supplierId, label: input.label, value: input.value, isPublic: input.isPublic ?? false } })
+      await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_ADDED', 'SUPPLIER_CONTACT', contact.id, input)
+      return contact
+    })
+  }
+
+  async updateContact(actorUserId: string, supplierId: string, contactId: string, input: UpdateContactDto) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const contact = await this.prisma.supplierContact.findFirst({ where: { id: contactId, supplierId } })
+    if (!contact) throw new NotFoundException('Contacto não encontrado.')
+    const data = {
+      ...(input.label !== undefined ? { label: input.label } : {}),
+      ...(input.value !== undefined ? { value: input.value } : {}),
+      ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
+    }
+    if (Object.keys(data).length === 0) throw new BadRequestException('Indique pelo menos uma alteração.')
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.supplierContact.update({ where: { id: contactId }, data })
+      await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_UPDATED', 'SUPPLIER_CONTACT', contactId, data, contact)
+      return updated
+    })
+  }
+
+  async deleteContact(actorUserId: string, supplierId: string, contactId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const contact = await this.prisma.supplierContact.findFirst({ where: { id: contactId, supplierId } })
+    if (!contact) throw new NotFoundException('Contacto não encontrado.')
+    return this.prisma.$transaction(async (tx) => {
+      await tx.supplierContact.delete({ where: { id: contactId } })
+      await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_DELETED', 'SUPPLIER_CONTACT', contactId, {}, contact)
+      return { deleted: true }
+    })
+  }
+
+  async assignType(actorUserId: string, supplierId: string, supplierTypeId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const [supplier, type] = await Promise.all([
+      this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }),
+      this.prisma.supplierType.findFirst({ where: { id: supplierTypeId, isActive: true }, select: { id: true } }),
+    ])
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    if (!type) throw new NotFoundException('Tipo de fornecedor não encontrado.')
+    return this.prisma.$transaction(async (tx) => {
+      const assignment = await tx.supplierTypeAssignment.create({ data: { supplierId, supplierTypeId } })
+      await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_ASSIGNED', 'SUPPLIER_TYPE_ASSIGNMENT', `${supplierId}:${supplierTypeId}`, { supplierId, supplierTypeId })
+      return assignment
+    })
+  }
+
+  async removeType(actorUserId: string, supplierId: string, supplierTypeId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const assignment = await this.prisma.supplierTypeAssignment.findUnique({ where: { supplierId_supplierTypeId: { supplierId, supplierTypeId } } })
+    if (!assignment) throw new NotFoundException('Tipo não associado ao fornecedor.')
+    return this.prisma.$transaction(async (tx) => {
+      await tx.supplierTypeAssignment.delete({ where: { supplierId_supplierTypeId: { supplierId, supplierTypeId } } })
+      await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_REMOVED', 'SUPPLIER_TYPE_ASSIGNMENT', `${supplierId}:${supplierTypeId}`, {}, assignment)
+      return { deleted: true }
+    })
+  }
+
+  async submit(actorUserId: string, supplierId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId } })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    if (!['DRAFT', 'REJECTED'].includes(supplier.status)) {
+      throw new BadRequestException('O fornecedor não pode ser submetido neste estado.')
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status: 'PENDING_APPROVAL' } })
+      await this.audit(tx, actorUserId, 'SUPPLIER_SUBMITTED', 'SUPPLIER', supplierId, { status: 'PENDING_APPROVAL' }, supplier)
+      return updated
+    })
+  }
+
+  async approve(actorUserId: string, supplierId: string, status: Extract<SupplierStatus, 'APPROVED' | 'REJECTED'>) {
+    await this.assertAdministrator(actorUserId)
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId } })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    if (supplier.status !== 'PENDING_APPROVAL') throw new BadRequestException('Transição de estado inválida.')
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status } })
+      await this.audit(tx, actorUserId, `SUPPLIER_${status}`, 'SUPPLIER', supplierId, { status }, supplier)
+      return updated
+    })
+  }
+
+  async changeState(actorUserId: string, supplierId: string, target: Extract<SupplierStatus, 'SUSPENDED' | 'APPROVED'>, reason: string) {
+    await this.assertAdministrator(actorUserId)
+    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId } })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    const valid = (target === 'SUSPENDED' && supplier.status === 'APPROVED') || (target === 'APPROVED' && supplier.status === 'SUSPENDED')
+    if (!valid) throw new BadRequestException('Transição de estado inválida.')
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status: target } })
+      await this.audit(tx, actorUserId, `SUPPLIER_${target}`, 'SUPPLIER', supplierId, { status: target, reason }, supplier)
+      return updated
+    })
+  }
+
+  async listChangeRequests(actorUserId: string, supplierId?: string) {
+    await this.assertAdministrator(actorUserId)
+    return this.prisma.supplierChangeRequest.findMany({
+      where: supplierId ? { supplierId } : undefined,
+      orderBy: { createdAt: 'asc' },
+    })
+  }
+
+  async reviewChange(actorUserId: string, requestId: string, input: ReviewChangeDto) {
+    await this.assertAdministrator(actorUserId)
+    const request = await this.prisma.supplierChangeRequest.findUnique({ where: { id: requestId } })
+    if (!request) throw new NotFoundException('Pedido de alteração não encontrado.')
+    if (request.status !== 'PENDING') throw new BadRequestException('O pedido já foi revisto.')
+    const data = input.status === 'APPROVED' ? this.approvedSupplierData(request.afterData) : undefined
+    return this.prisma.$transaction(async (tx) => {
+      if (data) await tx.supplier.update({ where: { id: request.supplierId }, data })
+      const reviewed = await tx.supplierChangeRequest.update({
+        where: { id: requestId },
+        data: { status: input.status, reviewNotes: input.reviewNotes, reviewedById: actorUserId, reviewedAt: new Date() },
+      })
+      await this.audit(tx, actorUserId, `SUPPLIER_CHANGE_${input.status}`, 'SUPPLIER_CHANGE_REQUEST', requestId, { status: input.status, data })
+      return reviewed
+    })
+  }
+
+  private async assertCanManage(actorUserId: string, supplierId: string) {
+    if (await this.isAdministrator(actorUserId)) return
+    const membership = await this.prisma.supplierMembership.findFirst({
+      where: { supplierId, userId: actorUserId, status: 'ACTIVE', role: { in: ['OWNER', 'MANAGER'] } },
+    })
+    if (!membership) throw new ForbiddenException('Sem permissão para gerir este fornecedor.')
+  }
+
+  private async assertAdministrator(actorUserId: string) {
+    if (!(await this.isAdministrator(actorUserId))) {
+      throw new ForbiddenException('Apenas administradores podem decidir sobre fornecedores.')
+    }
+  }
+
+  private async isAdministrator(actorUserId: string) {
+    return Boolean(await this.prisma.userRole.findFirst({ where: { userId: actorUserId, role: { code: 'ADMIN' } } }))
+  }
+
+  private audit(
+    client: PrismaService | Prisma.TransactionClient,
+    actorUserId: string,
+    action: string,
+    entityType: string,
+    entityId: string,
+    afterData: object,
+    beforeData?: object,
+  ) {
+    return client.auditLog.create({
+      data: { actorUserId, action, entityType, entityId, result: 'SUCCESS', beforeData, afterData },
+    })
+  }
+
+  private json(value: unknown): Prisma.InputJsonValue {
+    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue
+  }
+
+  private supplierData(input: SupplierInput): Prisma.SupplierUpdateInput {
+    return {
+      ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+      ...(input.legalName !== undefined ? { legalName: input.legalName } : {}),
+    }
+  }
+
+  private approvedSupplierData(value: Prisma.JsonValue): Prisma.SupplierUpdateInput {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestException('Dados de alteração inválidos.')
+    const record = value as Record<string, unknown>
+    return this.supplierData({
+      displayName: typeof record.displayName === 'string' ? record.displayName : undefined,
+      legalName: typeof record.legalName === 'string' ? record.legalName : undefined,
+    })
+  }
+}
