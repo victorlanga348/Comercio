@@ -1,6 +1,6 @@
 # Execução da Sprint S1 — Base de dados e identidade
 
-Estado: REVIEW
+Estado: DONE
 Origem: `docs/sprints/sprint-plan.md`, RF06, RF11, RF15 e documentação de arquitectura.
 
 ## Objectivo
@@ -50,13 +50,21 @@ Implementado em `backend/src/auth/`:
 | `npm test` | PASS — 3 suites, 10 testes |
 | Verificação HTTP real do ciclo de sessão | PASS — `201 → 200 → 200 → 200 → 401` |
 | Migração aplicada numa base PostgreSQL real | BLOCKED — Docker Desktop indisponível; PostgreSQL nativo rejeitou as credenciais de desenvolvimento |
+| `rtk npm --prefix backend test -- --runInBand` | PASS — 6 suites, 18 testes, validação S1-T003 em 2026-12-15 |
+| `rtk npm --prefix backend run build` | PASS — validação S1-T003 em 2026-12-15 |
+| `rtk npm --prefix backend run prisma:validate` | PASS — validação S1-T003 em 2026-12-15 |
+| `rtk npm --prefix backend run prisma:seed` | PASS — papéis e permissões iniciais criados/actualizados em PostgreSQL local |
+| `GET http://localhost:3000/api/health` | PASS — serviço respondeu `200` durante validação S1-T003 |
+| `rtk npm --prefix backend test -- --runInBand src/auth/auth.integration.spec.ts` | PASS — registo `201`, login `200`, `/me` `200`, logout `200`, `/me` posterior `401` contra PostgreSQL local |
+| Testes HTTP com Docker Desktop | BLOCKED — Docker Desktop indisponível nesta execução |
+| Revisão agy somente leitura | BLOCKED — timeout de 60 segundos sem resposta verificável |
 
 ## Pendências
 
-- Fechar a política de credenciais e sessões.
-- Confirmar política final de expiração de sessão, recuperação de conta e MFA.
+- Executar a mesma validação em Docker quando o Docker Desktop estiver disponível.
+- Repetir a validação HTTP dentro do Docker quando o Docker Desktop estiver disponível.
+- Confirmar política final de expiração de sessão, recuperação de conta e MFA em tarefas futuras; continuam fora do escopo desta sprint.
 
 ## Resultado do marco
 
-A implementação base da S1 está pronta para revisão. Recuperação de conta, MFA e a política definitiva de expiração continuam explicitamente fora deste marco porque permanecem `A CONFIRMAR` na especificação de autenticação.
-- Actualizar o relatório da sprint após os testes reais e revisão.
+A implementação base da S1, incluindo autorização actual, cobertura do `SessionGuard` e teste HTTP completo com PostgreSQL local, foi validada pelo proprietário em 2026-12-15. A Sprint S1 fica DONE no escopo aprovado. Recuperação de conta, MFA, política definitiva de expiração e repetição em Docker ficam registadas como trabalho futuro.

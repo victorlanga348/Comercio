@@ -5,13 +5,15 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 
 | ID | Tipo | Item | Depende de | Estado |
 |---|---|---|---|---|
-| TASK-S0-001 | Fundação | Configurar UX React/Vite, server NestJS, TypeScript e estrutura modular. | DEC-13-02 | REVIEW |
-| TASK-S0-002 | Fundação | Configurar PostgreSQL, Prisma, Docker, Compose e variáveis de ambiente. | TASK-S0-001 | REVIEW |
-| TASK-S0-003 | Qualidade | Configurar build, teste de saúde, Jest, Prisma validate e gates iniciais. | TASK-S0-001/TASK-S0-002 | REVIEW |
-| TASK-S0-004 | Documentação | Registar arranque, evidências e pendências da Sprint 0. | TASK-S0-001–003 | REVIEW |
+| TASK-S0-001 | Fundação | Configurar UX React/Vite, server NestJS, TypeScript e estrutura modular. | DEC-13-02 | DONE |
+| TASK-S0-002 | Fundação | Configurar PostgreSQL, Prisma, Docker, Compose e variáveis de ambiente. | TASK-S0-001 | DONE |
+| TASK-S0-003 | Qualidade | Configurar build, teste de saúde, Jest, Prisma validate e gates iniciais. | TASK-S0-001/TASK-S0-002 | DONE |
+| TASK-S0-004 | Documentação | Registar arranque, evidências e pendências da Sprint 0. | TASK-S0-001–003 | DONE |
+| S0-T005 | Fecho | Revalidar a fundação, actualizar evidências e preparar S0 para validação do proprietário. | TASK-S0-001–004 | DONE |
 | TASK-001 | Produto | Recuperar Etapas 1–10 e completar rastreabilidade. | acesso aos registos | BLOCKED |
-| TASK-002 | Arquitectura | Fechar DER físico, dicionário e schema Prisma. | TASK-001 | BACKLOG |
-| TASK-003 | Segurança | Matriz de papéis, permissões e fluxos de sessão. | TASK-002 | BACKLOG |
+| TASK-002 | Arquitectura | Fechar DER físico, dicionário e schema Prisma. | TASK-001 | DONE |
+| TASK-003 | Segurança | Matriz de papéis, permissões e fluxos de sessão. | TASK-002 | DONE |
+| S1-T003 | Fecho | Revalidar identidade, sessões, autorização e auditoria; documentar limites e pendências. | TASK-002/TASK-003 | DONE |
 | TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | BACKLOG |
 | TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
 | TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | BACKLOG |
