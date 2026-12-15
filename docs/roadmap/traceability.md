@@ -12,7 +12,7 @@ Estado: PROPOSED; implementação e testes: NOT_RUN. Origem: documento mestre, s
 | 14 | DEC-14-01 relacional/3FN/integridade | RF04, RF05, RF09, RF15, RF17; NFR03/NFR06/NFR07 | architecture/data-model.md; database-design.md | S1-T001 | S1/S2 | IN_PROGRESS | TEST-DATA-01 | PARTIAL |
 | 9 | DEC-09-01 identidade e acesso | RF06, RF11 | integrations/authentication.md; administration/roles-and-permissions.md | S1-T002/S1-T003 | S1 | DONE | TEST-AUTH-01/TEST-AUTHZ-01 | PASS unitário e HTTP local; Docker BLOCKED; proprietário validou em 2026-12-15 |
 | 13 | DEC-13-03 auditoria operacional | RF15 | administration/audit-log.md | S1-T004 | S1 | IN_PROGRESS | TEST-AUDIT-01 | PASS |
-| 14 | DEC-14-01 catálogo e geografia | RF02, RF05, RF09, RF10 | product/product-catalog.md; architecture/data-model.md | S2-T001/S2-T002 | S2 | IN_PROGRESS | TEST-CATALOG-01 | PARTIAL |
+| 14 | DEC-14-01 catálogo e geografia | RF02, RF05, RF09, RF10 | product/product-catalog.md; architecture/data-model.md | S2-T001/S2-T002/S2-T003 | S2 | DONE | TEST-CATALOG-01 | PASS unitário e HTTP local; seed de catálogo futuro por falta de dataset aprovado; proprietário validou em 2026-12-15 |
 | 15 | DEC-15-01 MVP/piloto/lanzamento | RF01–RF20 | product/roadmap.md; roadmap/master-plan.md | TASK-008/TASK-010 | S5/S6 | PENDING | quality/quality-gates.md | NOT_RUN |
 
 ## Cadeia operacional

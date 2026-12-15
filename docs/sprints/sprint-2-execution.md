@@ -1,6 +1,6 @@
 # Execução da Sprint S2 — Catálogo e localização
 
-Estado: IN_PROGRESS  
+Estado: DONE  
 Origem: `docs/sprints/sprint-plan.md`, RF02, RF05, RF09, RF10 e DEC-14-01.
 
 ## Tarefa executada
@@ -37,10 +37,17 @@ Ofertas, origem por oferta, disponibilidade, filtros públicos e pesquisa perman
 | `npm exec prisma migrate dev -- --name sprint_02_catalog_location` | PASS — aplicada em `comecio-db` |
 | Teste unitário do serviço de catálogo | PASS — 2 testes |
 | Teste HTTP real de catálogo e aprovação | PASS — `201/201/200/200/200` |
+| `rtk npm --prefix backend test -- --runInBand src/catalog/catalog.integration.spec.ts` | PASS — 3 testes HTTP contra PostgreSQL local |
 | Backend build | PASS |
+| `rtk npm --prefix backend run prisma:validate` | PASS |
+| `rtk npm --prefix backend run prisma:seed` | PASS — seed existente de papéis/permissões; não foram inventados dados de catálogo |
+| Revisão/agência agy | BLOCKED — timeout após 2 minutos; ficheiro parcial foi revisto e corrigido pelo Codex |
 
 ## Pendências
 
-- Criar seed de geografia e catálogo inicial aprovado.
-- Implementar revisão administrativa de pedidos de produto.
-- Testar endpoints públicos e administrativos contra PostgreSQL real.
+- Aprovar um dataset inicial de categorias, produtos e localidades antes de criar seed de catálogo; a documentação actual só define tipos gerais e não valores concretos. Esta pendência não bloqueia o fecho do escopo técnico validado da S2.
+- Repetir a validação em Docker quando o Docker Desktop estiver disponível.
+
+## Resultado do marco
+
+Os critérios técnicos da S2 foram satisfeitos, incluindo catálogo, localização, pedidos, autorização e testes HTTP contra PostgreSQL local. O proprietário validou a S2 em 2026-12-15. A sprint fica DONE; seed de dados de negócio e validação em Docker permanecem trabalho futuro.

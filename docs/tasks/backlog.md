@@ -14,6 +14,7 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 | TASK-002 | Arquitectura | Fechar DER físico, dicionário e schema Prisma. | TASK-001 | DONE |
 | TASK-003 | Segurança | Matriz de papéis, permissões e fluxos de sessão. | TASK-002 | DONE |
 | S1-T003 | Fecho | Revalidar identidade, sessões, autorização e auditoria; documentar limites e pendências. | TASK-002/TASK-003 | DONE |
+| S2-T003 | Fecho | Validar catálogo, localização, pedidos e autorização por HTTP; preparar o fecho documental da S2. | TASK-004 | DONE |
 | TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | BACKLOG |
 | TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
 | TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | BACKLOG |
