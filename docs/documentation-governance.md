@@ -15,6 +15,13 @@ Origem: requisitos da missão e documento mestre, secções “Como interpretar 
 - Campos desconhecidos ficam `A CONFIRMAR` ou `PENDENTE DE APROVAÇÃO`.
 - Tarefas e sprints não passam a `DONE` sem evidência ligada.
 - Implementações seguem obrigatoriamente o ciclo TDD `RED → GREEN → REFACTOR`; a política está em [quality/tdd-policy.md](quality/tdd-policy.md).
+- Depois da validação explícita de cada sprint, a sprint deve ser preservada num commit identificável e publicada com push normal no branch autorizado. O push exige verificação de branch, diff, testes, ficheiros staged e ausência de segredos; falhas ficam registadas e não são contornadas com `force push`.
+
+## Gate de validação do proprietário
+
+Antes de qualquer alteração persistente, a proposta deve ser apresentada ao proprietário com o objectivo, escopo, sequência de implementação, ficheiros afectados, exclusões, dependências, riscos, critérios de aceitação, vantagens, desvantagens, mitigação de cada desvantagem, testes e documentação prevista. A implementação aguarda aprovação explícita.
+
+Após a implementação, o agente deve apresentar o resultado real, as diferenças face à proposta, vantagens obtidas, desvantagens remanescentes, mitigações aplicadas, evidências de validação, pendências e estado de cada teste. Nenhuma tarefa ou sprint passa a concluída sem validação explícita do proprietário, sem substituir os gates técnicos e de segurança.
 
 ## Origem e revisão
 
