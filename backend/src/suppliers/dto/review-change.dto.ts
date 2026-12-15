@@ -1,8 +1,8 @@
 import { SupplierChangeRequestStatus } from '@prisma/client'
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
 
 export class ReviewChangeDto {
-  @IsEnum(SupplierChangeRequestStatus)
+  @IsIn([SupplierChangeRequestStatus.APPROVED, SupplierChangeRequestStatus.REJECTED])
   status!: SupplierChangeRequestStatus
 
   @IsOptional()

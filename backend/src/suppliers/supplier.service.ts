@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -58,7 +59,15 @@ export class SupplierService {
   async createType(actorUserId: string, input: SupplierTypeDto) {
     await this.assertAdministrator(actorUserId)
     return this.prisma.$transaction(async (tx) => {
-      const type = await tx.supplierType.create({ data: input })
+      let type
+      try {
+        type = await tx.supplierType.create({ data: input })
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException('Já existe um tipo com este nome.')
+        }
+        throw error
+      }
       await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_CREATED', 'SUPPLIER_TYPE', type.id, input)
       return type
     })
@@ -83,16 +92,26 @@ export class SupplierService {
     if (Object.keys(data).length === 0) throw new BadRequestException('Indique pelo menos uma alteração.')
     if (supplier.status === 'APPROVED') {
       return this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.supplier.updateMany({ where: { id: supplierId, status: 'APPROVED' }, data: { updatedAt: new Date() } })
+        if (claimed.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a alteração.')
+        const current = await tx.supplier.findUnique({ where: { id: supplierId } })
+        if (!current) throw new NotFoundException('Fornecedor não encontrado.')
         const request = await tx.supplierChangeRequest.create({
-          data: { supplierId, requestedById: actorUserId, status: 'PENDING', beforeData: this.json(supplier), afterData: this.json({ ...supplier, ...data }) },
+          data: { supplierId, requestedById: actorUserId, status: 'PENDING', beforeData: this.json(current), afterData: this.json({ ...current, ...data }) },
         })
         await this.audit(tx, actorUserId, 'SUPPLIER_CHANGE_REQUESTED', 'SUPPLIER_CHANGE_REQUEST', request.id, data)
         return request
       })
     }
 
+    if (!['DRAFT', 'REJECTED'].includes(supplier.status)) {
+      throw new BadRequestException('O perfil não pode ser alterado directamente neste estado.')
+    }
+
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.supplier.update({ where: { id: supplierId }, data })
+      const result = await tx.supplier.updateMany({ where: { id: supplierId, status: { in: ['DRAFT', 'REJECTED'] } }, data })
+      if (result.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a alteração.')
+      const updated = await tx.supplier.findUnique({ where: { id: supplierId } })
       await this.audit(tx, actorUserId, 'SUPPLIER_UPDATED', 'SUPPLIER', supplierId, data, supplier)
       return updated
     })
@@ -146,7 +165,15 @@ export class SupplierService {
     if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
     if (!type) throw new NotFoundException('Tipo de fornecedor não encontrado.')
     return this.prisma.$transaction(async (tx) => {
-      const assignment = await tx.supplierTypeAssignment.create({ data: { supplierId, supplierTypeId } })
+      let assignment
+      try {
+        assignment = await tx.supplierTypeAssignment.create({ data: { supplierId, supplierTypeId } })
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException('O tipo já está associado a este fornecedor.')
+        }
+        throw error
+      }
       await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_ASSIGNED', 'SUPPLIER_TYPE_ASSIGNMENT', `${supplierId}:${supplierTypeId}`, { supplierId, supplierTypeId })
       return assignment
     })
@@ -171,7 +198,9 @@ export class SupplierService {
       throw new BadRequestException('O fornecedor não pode ser submetido neste estado.')
     }
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status: 'PENDING_APPROVAL' } })
+      const result = await tx.supplier.updateMany({ where: { id: supplierId, status: { in: ['DRAFT', 'REJECTED'] } }, data: { status: 'PENDING_APPROVAL' } })
+      if (result.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a submissão.')
+      const updated = await tx.supplier.findUnique({ where: { id: supplierId } })
       await this.audit(tx, actorUserId, 'SUPPLIER_SUBMITTED', 'SUPPLIER', supplierId, { status: 'PENDING_APPROVAL' }, supplier)
       return updated
     })
@@ -183,7 +212,9 @@ export class SupplierService {
     if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
     if (supplier.status !== 'PENDING_APPROVAL') throw new BadRequestException('Transição de estado inválida.')
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status } })
+      const result = await tx.supplier.updateMany({ where: { id: supplierId, status: 'PENDING_APPROVAL' }, data: { status } })
+      if (result.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a decisão.')
+      const updated = await tx.supplier.findUnique({ where: { id: supplierId } })
       await this.audit(tx, actorUserId, `SUPPLIER_${status}`, 'SUPPLIER', supplierId, { status }, supplier)
       return updated
     })
@@ -196,7 +227,10 @@ export class SupplierService {
     const valid = (target === 'SUSPENDED' && supplier.status === 'APPROVED') || (target === 'APPROVED' && supplier.status === 'SUSPENDED')
     if (!valid) throw new BadRequestException('Transição de estado inválida.')
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.supplier.update({ where: { id: supplierId }, data: { status: target } })
+      const expectedStatus = target === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED'
+      const result = await tx.supplier.updateMany({ where: { id: supplierId, status: expectedStatus }, data: { status: target } })
+      if (result.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a operação.')
+      const updated = await tx.supplier.findUnique({ where: { id: supplierId } })
       await this.audit(tx, actorUserId, `SUPPLIER_${target}`, 'SUPPLIER', supplierId, { status: target, reason }, supplier)
       return updated
     })
@@ -212,17 +246,27 @@ export class SupplierService {
 
   async reviewChange(actorUserId: string, requestId: string, input: ReviewChangeDto) {
     await this.assertAdministrator(actorUserId)
+    if (!['APPROVED', 'REJECTED'].includes(input.status)) {
+      throw new BadRequestException('Estado de revisão inválido.')
+    }
     const request = await this.prisma.supplierChangeRequest.findUnique({ where: { id: requestId } })
     if (!request) throw new NotFoundException('Pedido de alteração não encontrado.')
     if (request.status !== 'PENDING') throw new BadRequestException('O pedido já foi revisto.')
     const data = input.status === 'APPROVED' ? this.approvedSupplierData(request.afterData) : undefined
     return this.prisma.$transaction(async (tx) => {
-      if (data) await tx.supplier.update({ where: { id: request.supplierId }, data })
-      const reviewed = await tx.supplierChangeRequest.update({
-        where: { id: requestId },
+      const current = await tx.supplier.findUnique({ where: { id: request.supplierId }, select: { status: true } })
+      if (current?.status !== 'APPROVED') throw new BadRequestException('O fornecedor não está aprovado.')
+      if (data) {
+        const supplierUpdate = await tx.supplier.updateMany({ where: { id: request.supplierId, status: 'APPROVED' }, data })
+        if (supplierUpdate.count !== 1) throw new BadRequestException('O fornecedor mudou de estado durante a revisão.')
+      }
+      const reviewedResult = await tx.supplierChangeRequest.updateMany({
+        where: { id: requestId, status: 'PENDING' },
         data: { status: input.status, reviewNotes: input.reviewNotes, reviewedById: actorUserId, reviewedAt: new Date() },
       })
-      await this.audit(tx, actorUserId, `SUPPLIER_CHANGE_${input.status}`, 'SUPPLIER_CHANGE_REQUEST', requestId, { status: input.status, data })
+      if (reviewedResult.count !== 1) throw new BadRequestException('O pedido já foi revisto.')
+      const reviewed = await tx.supplierChangeRequest.findUnique({ where: { id: requestId } })
+      await this.audit(tx, actorUserId, `SUPPLIER_CHANGE_${input.status}`, 'SUPPLIER_CHANGE_REQUEST', requestId, { status: input.status, reviewNotes: input.reviewNotes, data }, { beforeData: request.beforeData, requestedById: request.requestedById })
       return reviewed
     })
   }

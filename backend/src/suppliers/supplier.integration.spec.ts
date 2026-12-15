@@ -58,6 +58,7 @@ describe('Supplier HTTP flow', () => {
 
   afterAll(async () => {
     if (supplierId) await prisma.supplier.delete({ where: { id: supplierId } })
+    if (typeId) await prisma.supplierType.delete({ where: { id: typeId } })
     await prisma.auditLog.deleteMany({ where: { actorUserId: { in: userIds } } })
     await prisma.user.deleteMany({ where: { id: { in: userIds } } })
     await app.close()
@@ -106,6 +107,10 @@ describe('Supplier HTTP flow', () => {
       method: 'POST', headers: { 'content-type': 'application/json', cookie: memberCookie },
       body: JSON.stringify({ supplierTypeId: typeId }),
     })).status).toBe(201)
+    expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}/types`, {
+      method: 'POST', headers: { 'content-type': 'application/json', cookie: memberCookie },
+      body: JSON.stringify({ supplierTypeId: typeId }),
+    })).status).toBe(409)
 
     const updateContact = await fetch(`${baseUrl}/api/suppliers/${supplierId}/contacts/${contactId}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json', cookie: memberCookie },
@@ -123,6 +128,13 @@ describe('Supplier HTTP flow', () => {
     expect(changeBody.status).toBe('PENDING')
     expect((await fetch(`${baseUrl}/api/suppliers/change-requests/${changeBody.id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ status: 'PENDING' }),
+    })).status).toBe(400)
+    const listedChanges = await fetch(`${baseUrl}/api/suppliers/change-requests`, { headers: { cookie: adminCookie } })
+    expect(listedChanges.status).toBe(200)
+    expect((await listedChanges.json() as Array<{ id: string }>).some((item) => item.id === changeBody.id)).toBe(true)
+    expect((await fetch(`${baseUrl}/api/suppliers/change-requests/${changeBody.id}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', cookie: adminCookie },
       body: JSON.stringify({ status: 'APPROVED', reviewNotes: 'Aprovado no teste' }),
     })).status).toBe(200)
 
@@ -130,16 +142,27 @@ describe('Supplier HTTP flow', () => {
       method: 'POST', headers: { 'content-type': 'application/json', cookie: adminCookie },
       body: JSON.stringify({ reason: 'Suspensão de teste' }),
     })).status).toBe(201)
+    expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', cookie: memberCookie },
+      body: JSON.stringify({ displayName: 'Não permitido suspenso' }),
+    })).status).toBe(400)
     expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}`)).status).toBe(404)
     expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}/reactivate`, {
       method: 'POST', headers: { 'content-type': 'application/json', cookie: adminCookie },
       body: JSON.stringify({ reason: 'Reactivação de teste' }),
     })).status).toBe(201)
     expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}/contacts/${contactId}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', cookie: memberCookie },
+      body: JSON.stringify({ value: '   ' }),
+    })).status).toBe(400)
+    expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}/contacts/${contactId}`, {
       method: 'DELETE', headers: { cookie: memberCookie },
     })).status).toBe(200)
     expect((await fetch(`${baseUrl}/api/suppliers/${supplierId}/types/${typeId}`, {
       method: 'DELETE', headers: { cookie: memberCookie },
     })).status).toBe(200)
+
+    const auditEntries = await prisma.auditLog.count({ where: { entityId: supplierId } })
+    expect(auditEntries).toBeGreaterThan(0)
   }, 30_000)
 })

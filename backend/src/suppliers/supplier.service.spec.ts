@@ -3,14 +3,14 @@ import { SupplierService } from './supplier.service'
 
 describe('SupplierService', () => {
   const prisma = {
-    supplier: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    supplier: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     supplierMembership: { create: jest.fn(), findFirst: jest.fn() },
     supplierContact: { create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
     supplierType: { findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn() },
     supplierTypeAssignment: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn() },
     auditLog: { create: jest.fn() },
     userRole: { findFirst: jest.fn() },
-    supplierChangeRequest: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    supplierChangeRequest: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     $transaction: jest.fn(),
   }
 
@@ -50,8 +50,10 @@ describe('SupplierService', () => {
 
   it('allows an administrator to suspend and reactivate an approved supplier', async () => {
     prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
-    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'APPROVED' })
-    prisma.supplier.update.mockResolvedValue({ id: 'supplier-1', status: 'SUSPENDED' })
+    prisma.supplier.findUnique
+      .mockResolvedValueOnce({ id: 'supplier-1', status: 'APPROVED' })
+      .mockResolvedValueOnce({ id: 'supplier-1', status: 'SUSPENDED' })
+    prisma.supplier.updateMany.mockResolvedValue({ count: 1 })
     prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
     const service = new SupplierService(prisma as never)
 
@@ -61,17 +63,21 @@ describe('SupplierService', () => {
 
   it('reviews a pending critical change and applies only allowed supplier fields', async () => {
     prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
-    prisma.supplierChangeRequest.findUnique.mockResolvedValue({
-      id: 'change-1', supplierId: 'supplier-1', status: 'PENDING',
-      afterData: { displayName: 'Nome novo', status: 'SUSPENDED', ignored: 'campo' },
-    })
-    prisma.supplierChangeRequest.update.mockResolvedValue({ id: 'change-1', status: 'APPROVED' })
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'APPROVED' })
+    prisma.supplier.updateMany.mockResolvedValue({ count: 1 })
+    prisma.supplierChangeRequest.updateMany.mockResolvedValue({ count: 1 })
+    prisma.supplierChangeRequest.findUnique
+      .mockResolvedValueOnce({
+        id: 'change-1', supplierId: 'supplier-1', status: 'PENDING',
+        afterData: { displayName: 'Nome novo', status: 'SUSPENDED', ignored: 'campo' },
+      })
+      .mockResolvedValueOnce({ id: 'change-1', status: 'APPROVED' })
     prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
     const service = new SupplierService(prisma as never)
 
     await expect(service.reviewChange('admin-1', 'change-1', { status: 'APPROVED' }))
       .resolves.toMatchObject({ status: 'APPROVED' })
-    expect(prisma.supplier.update).toHaveBeenCalledWith(expect.objectContaining({
+    expect(prisma.supplier.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       data: { displayName: 'Nome novo' },
     }))
   })

@@ -25,14 +25,15 @@ Ofertas, preços, capacidades, modalidades por oferta e disponibilidade permanec
 | Validação | Resultado |
 |---|---|
 | RED inicial do teste de serviço | PASS — falhou por serviço ausente |
-| Testes S3 unitários | PASS — 3 testes iniciais |
-| Teste HTTP S3 contra PostgreSQL local | PASS — criação, privacidade, submissão e aprovação |
+| Testes S3 unitários | PASS — 5 testes, incluindo estados e revisão de alterações |
+| Teste HTTP S3 contra PostgreSQL local | PASS — fluxo principal, tipos, contactos, alterações, estados, conflitos e validação |
 | Regressão backend completa | PASS — 10 suites, 28 testes |
 | `npm run prisma:validate` | PASS |
 | `npm run build` | PASS |
 | Migração Prisma S3 | PASS — aplicada localmente |
 | Docker | NOT_RUN — validação adiada pelo proprietário |
-| Revisão agy | BLOCKED — revisão final expirou sem resposta verificável |
+| Revisão agy inicial | PASS parcial — identificou falhas de estado, concorrência, auditoria e cobertura |
+| Revisão agy pós-correcção | PASS — confirmação final após guardas atómicas, testes isolados e alinhamento documental |
 
 ## Estado
 
