@@ -6,6 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 import { Prisma, SupplierStatus } from '@prisma/client'
+import { hasAdminRole } from '../common/authorization'
+import { isPrismaKnownError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateContactDto } from './dto/create-contact.dto'
 import { CreateSupplierDto } from './dto/create-supplier.dto'
@@ -13,6 +15,8 @@ import { UpdateSupplierDto } from './dto/update-supplier.dto'
 import { UpdateContactDto } from './dto/update-contact.dto'
 import { SupplierTypeDto } from './dto/supplier-type.dto'
 import { ReviewChangeDto } from './dto/review-change.dto'
+
+const CONTACT_AND_TYPE_MUTABLE_STATUSES: SupplierStatus[] = ['DRAFT', 'REJECTED', 'APPROVED']
 
 type SupplierInput = CreateSupplierDto | UpdateSupplierDto
 
@@ -63,7 +67,7 @@ export class SupplierService {
       try {
         type = await tx.supplierType.create({ data: input })
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        if (isPrismaKnownError(error, 'P2002')) {
           throw new ConflictException('Já existe um tipo com este nome.')
         }
         throw error
@@ -119,10 +123,12 @@ export class SupplierService {
 
   async addContact(actorUserId: string, supplierId: string, input: CreateContactDto) {
     await this.assertCanManage(actorUserId, supplierId)
-    const supplier = await this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } })
-    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
     return this.prisma.$transaction(async (tx) => {
-      const contact = await tx.supplierContact.create({ data: { supplierId, label: input.label, value: input.value, isPublic: input.isPublic ?? false } })
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      const contact = await tx.supplierContact.create({
+        data: { supplierId, label: input.label, value: input.value, isPublic: input.isPublic ?? false },
+      })
       await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_ADDED', 'SUPPLIER_CONTACT', contact.id, input)
       return contact
     })
@@ -130,6 +136,7 @@ export class SupplierService {
 
   async updateContact(actorUserId: string, supplierId: string, contactId: string, input: UpdateContactDto) {
     await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
     const contact = await this.prisma.supplierContact.findFirst({ where: { id: contactId, supplierId } })
     if (!contact) throw new NotFoundException('Contacto não encontrado.')
     const data = {
@@ -139,6 +146,7 @@ export class SupplierService {
     }
     if (Object.keys(data).length === 0) throw new BadRequestException('Indique pelo menos uma alteração.')
     return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
       const updated = await tx.supplierContact.update({ where: { id: contactId }, data })
       await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_UPDATED', 'SUPPLIER_CONTACT', contactId, data, contact)
       return updated
@@ -147,9 +155,11 @@ export class SupplierService {
 
   async deleteContact(actorUserId: string, supplierId: string, contactId: string) {
     await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
     const contact = await this.prisma.supplierContact.findFirst({ where: { id: contactId, supplierId } })
     if (!contact) throw new NotFoundException('Contacto não encontrado.')
     return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
       await tx.supplierContact.delete({ where: { id: contactId } })
       await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_DELETED', 'SUPPLIER_CONTACT', contactId, {}, contact)
       return { deleted: true }
@@ -159,17 +169,21 @@ export class SupplierService {
   async assignType(actorUserId: string, supplierId: string, supplierTypeId: string) {
     await this.assertCanManage(actorUserId, supplierId)
     const [supplier, type] = await Promise.all([
-      this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }),
+      this.prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true, status: true } }),
       this.prisma.supplierType.findFirst({ where: { id: supplierTypeId, isActive: true }, select: { id: true } }),
     ])
     if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    if (!CONTACT_AND_TYPE_MUTABLE_STATUSES.includes(supplier.status)) {
+      throw new BadRequestException('Contactos e tipos não podem ser alterados neste estado do fornecedor.')
+    }
     if (!type) throw new NotFoundException('Tipo de fornecedor não encontrado.')
     return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
       let assignment
       try {
         assignment = await tx.supplierTypeAssignment.create({ data: { supplierId, supplierTypeId } })
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        if (isPrismaKnownError(error, 'P2002')) {
           throw new ConflictException('O tipo já está associado a este fornecedor.')
         }
         throw error
@@ -181,9 +195,11 @@ export class SupplierService {
 
   async removeType(actorUserId: string, supplierId: string, supplierTypeId: string) {
     await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
     const assignment = await this.prisma.supplierTypeAssignment.findUnique({ where: { supplierId_supplierTypeId: { supplierId, supplierTypeId } } })
     if (!assignment) throw new NotFoundException('Tipo não associado ao fornecedor.')
     return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
       await tx.supplierTypeAssignment.delete({ where: { supplierId_supplierTypeId: { supplierId, supplierTypeId } } })
       await this.audit(tx, actorUserId, 'SUPPLIER_TYPE_REMOVED', 'SUPPLIER_TYPE_ASSIGNMENT', `${supplierId}:${supplierTypeId}`, {}, assignment)
       return { deleted: true }
@@ -285,8 +301,29 @@ export class SupplierService {
     }
   }
 
+  private async assertSupplierAllowsContactOrTypeMutation(supplierId: string) {
+    const supplier = await this.prisma.supplier.findUnique({
+      where: { id: supplierId },
+      select: { id: true, status: true },
+    })
+    if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
+    if (!CONTACT_AND_TYPE_MUTABLE_STATUSES.includes(supplier.status)) {
+      throw new BadRequestException('Contactos e tipos não podem ser alterados neste estado do fornecedor.')
+    }
+  }
+
+  private async claimMutableContactOrTypeSupplier(tx: Prisma.TransactionClient, supplierId: string) {
+    const claimed = await tx.supplier.updateMany({
+      where: { id: supplierId, status: { in: CONTACT_AND_TYPE_MUTABLE_STATUSES } },
+      data: { updatedAt: new Date() },
+    })
+    if (claimed.count !== 1) {
+      throw new BadRequestException('O fornecedor mudou de estado durante a operação.')
+    }
+  }
+
   private async isAdministrator(actorUserId: string) {
-    return Boolean(await this.prisma.userRole.findFirst({ where: { userId: actorUserId, role: { code: 'ADMIN' } } }))
+    return hasAdminRole(this.prisma, actorUserId)
   }
 
   private audit(

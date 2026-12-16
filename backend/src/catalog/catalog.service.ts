@@ -1,4 +1,13 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { Prisma } from '@prisma/client'
+import { hasAdminRole } from '../common/authorization'
+import { mapPrismaConstraintError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateCategoryDto } from './dto/create-category.dto'
 import { CreateLocationDto } from './dto/create-location.dto'
@@ -35,24 +44,53 @@ export class CatalogService {
 
   async createCategory(actorUserId: string, input: CreateCategoryDto) {
     await this.assertAdministrator(actorUserId)
-    const category = await this.prisma.category.create({ data: input })
-    await this.audit(actorUserId, 'CATALOG_CATEGORY_CREATED', 'CATEGORY', category.id, input)
-    return category
+    return this.prisma.$transaction(async (tx) => {
+      let category
+      try {
+        category = await tx.category.create({ data: input })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma categoria com este slug.',
+          foreignKey: 'Categoria pai inválida.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'CATALOG_CATEGORY_CREATED', 'CATEGORY', category.id, input)
+      return category
+    })
   }
 
   async createProduct(actorUserId: string, input: CreateProductDto) {
     await this.assertAdministrator(actorUserId)
-    const product = await this.prisma.product.create({ data: input })
-    await this.audit(actorUserId, 'CATALOG_PRODUCT_CREATED', 'PRODUCT', product.id, input)
-    return product
+    return this.prisma.$transaction(async (tx) => {
+      let product
+      try {
+        product = await tx.product.create({ data: input })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe um produto com este slug.',
+          foreignKey: 'Categoria ou unidade de medida inválida.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'CATALOG_PRODUCT_CREATED', 'PRODUCT', product.id, input)
+      return product
+    })
   }
 
   async requestProduct(requestedById: string, input: CreateProductRequestDto) {
-    const request = await this.prisma.productRequest.create({
-      data: { requestedById, ...input },
+    return this.prisma.$transaction(async (tx) => {
+      const request = await tx.productRequest.create({
+        data: { requestedById, ...input },
+      })
+      await this.audit(
+        tx,
+        requestedById,
+        'CATALOG_PRODUCT_REQUESTED',
+        'PRODUCT_REQUEST',
+        request.id,
+        input,
+      )
+      return request
     })
-    await this.audit(requestedById, 'CATALOG_PRODUCT_REQUESTED', 'PRODUCT_REQUEST', request.id, input)
-    return request
   }
 
   async listProductRequests(actorUserId: string) {
@@ -72,39 +110,84 @@ export class CatalogService {
     input: ReviewProductRequestDto,
   ) {
     await this.assertAdministrator(actorUserId)
+    if (!['APPROVED', 'REJECTED'].includes(input.status)) {
+      throw new BadRequestException('Estado de revisão inválido.')
+    }
+
     const existing = await this.prisma.productRequest.findUnique({ where: { id: requestId } })
     if (!existing) throw new NotFoundException('Pedido de produto não encontrado.')
+    if (existing.status !== 'PENDING') {
+      throw new ConflictException('O pedido de produto já foi revisto.')
+    }
 
-    const request = await this.prisma.productRequest.update({
-      where: { id: requestId },
-      data: {
-        status: input.status,
-        reviewNotes: input.reviewNotes,
-        reviewedById: actorUserId,
-        reviewedAt: new Date(),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.productRequest.updateMany({
+        where: { id: requestId, status: 'PENDING' },
+        data: {
+          status: input.status,
+          reviewNotes: input.reviewNotes,
+          reviewedById: actorUserId,
+          reviewedAt: new Date(),
+        },
+      })
+      if (claimed.count !== 1) {
+        throw new ConflictException('O pedido de produto já foi revisto.')
+      }
+      const request = await tx.productRequest.findUnique({ where: { id: requestId } })
+      await this.audit(
+        tx,
+        actorUserId,
+        'CATALOG_PRODUCT_REQUEST_REVIEWED',
+        'PRODUCT_REQUEST',
+        requestId,
+        input,
+        { status: existing.status, reviewNotes: existing.reviewNotes },
+      )
+      return request
     })
-    await this.audit(actorUserId, 'CATALOG_PRODUCT_REQUEST_REVIEWED', 'PRODUCT_REQUEST', request.id, input)
-    return request
   }
 
   async createLocation(actorUserId: string, input: CreateLocationDto) {
     await this.assertAdministrator(actorUserId)
-    const location = await this.prisma.administrativeLocation.create({ data: input })
-    await this.audit(actorUserId, 'CATALOG_LOCATION_CREATED', 'ADMINISTRATIVE_LOCATION', location.id, input)
-    return location
+    return this.prisma.$transaction(async (tx) => {
+      let location
+      try {
+        location = await tx.administrativeLocation.create({ data: input })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma localidade com este código.',
+          foreignKey: 'Localidade pai inválida.',
+        })
+      }
+      await this.audit(
+        tx,
+        actorUserId,
+        'CATALOG_LOCATION_CREATED',
+        'ADMINISTRATIVE_LOCATION',
+        location.id,
+        input,
+      )
+      return location
+    })
   }
 
   private async assertAdministrator(actorUserId: string): Promise<void> {
-    const administrator = await this.prisma.userRole.findFirst({
-      where: { userId: actorUserId, role: { code: 'ADMIN' } },
-    })
-    if (!administrator) throw new ForbiddenException('Apenas administradores podem alterar o catálogo.')
+    if (!(await hasAdminRole(this.prisma, actorUserId))) {
+      throw new ForbiddenException('Apenas administradores podem alterar o catálogo.')
+    }
   }
 
-  private audit(actorUserId: string, action: string, entityType: string, entityId: string, afterData: object) {
-    return this.prisma.auditLog.create({
-      data: { actorUserId, action, entityType, entityId, result: 'SUCCESS', afterData },
+  private audit(
+    client: PrismaService | Prisma.TransactionClient,
+    actorUserId: string,
+    action: string,
+    entityType: string,
+    entityId: string,
+    afterData: object,
+    beforeData?: object,
+  ) {
+    return client.auditLog.create({
+      data: { actorUserId, action, entityType, entityId, result: 'SUCCESS', beforeData, afterData },
     })
   }
 }

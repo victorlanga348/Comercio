@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException } from '@nestjs/common'
 import { SupplierService } from './supplier.service'
 
 describe('SupplierService', () => {
@@ -80,5 +80,37 @@ describe('SupplierService', () => {
     expect(prisma.supplier.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       data: { displayName: 'Nome novo' },
     }))
+  })
+
+  it('blocks contact and type mutations when supplier is SUSPENDED or PENDING_APPROVAL', async () => {
+    prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+    const service = new SupplierService(prisma as never)
+
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'SUSPENDED' })
+    await expect(
+      service.addContact('admin-1', 'supplier-1', { label: 'Telefone', value: '+258 84 000 0000' }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'PENDING_APPROVAL' })
+    prisma.supplierType.findFirst.mockResolvedValue({ id: 'type-1' })
+    await expect(
+      service.assignType('admin-1', 'supplier-1', 'type-1'),
+    ).rejects.toBeInstanceOf(BadRequestException)
+
+    prisma.supplierContact.findFirst.mockResolvedValue({ id: 'contact-1', supplierId: 'supplier-1' })
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'SUSPENDED' })
+    await expect(
+      service.updateContact('admin-1', 'supplier-1', 'contact-1', { isPublic: true }),
+    ).rejects.toBeInstanceOf(BadRequestException)
+
+    await expect(
+      service.deleteContact('admin-1', 'supplier-1', 'contact-1'),
+    ).rejects.toBeInstanceOf(BadRequestException)
+
+    prisma.supplierTypeAssignment.findUnique.mockResolvedValue({ supplierId: 'supplier-1', supplierTypeId: 'type-1' })
+    await expect(
+      service.removeType('admin-1', 'supplier-1', 'type-1'),
+    ).rejects.toBeInstanceOf(BadRequestException)
   })
 })

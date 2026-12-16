@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common'
 import { createHash, randomBytes } from 'node:crypto'
 import { User } from '@prisma/client'
+import { isPrismaKnownError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
 import { PasswordService } from './password.service'
 
@@ -42,23 +43,37 @@ export class AuthService {
       throw new ConflictException('Este email já está registado.')
     }
 
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        fullName: input.fullName.trim(),
-        passwordHash: await this.passwordService.hash(input.password),
-      },
-    })
+    const passwordHash = await this.passwordService.hash(input.password)
 
-    await this.prisma.auditLog.create({
-      data: {
-        action: 'USER_REGISTERED',
-        entityType: 'USER',
-        entityId: user.id,
-        result: 'SUCCESS',
-        afterData: { email: user.email, fullName: user.fullName },
-      },
-    })
+    let user: User
+    try {
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email,
+            fullName: input.fullName.trim(),
+            passwordHash,
+          },
+        })
+
+        await tx.auditLog.create({
+          data: {
+            action: 'USER_REGISTERED',
+            entityType: 'USER',
+            entityId: created.id,
+            result: 'SUCCESS',
+            afterData: { email: created.email, fullName: created.fullName },
+          },
+        })
+
+        return created
+      })
+    } catch (error) {
+      if (isPrismaKnownError(error, 'P2002')) {
+        throw new ConflictException('Este email já está registado.')
+      }
+      throw error
+    }
 
     return this.toPublicUser(user)
   }
@@ -77,22 +92,24 @@ export class AuthService {
     const sessionToken = randomBytes(32).toString('hex')
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)
 
-    await this.prisma.userSession.create({
-      data: {
-        userId: user.id,
-        tokenHash: this.hashSessionToken(sessionToken),
-        expiresAt,
-      },
-    })
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userSession.create({
+        data: {
+          userId: user.id,
+          tokenHash: this.hashSessionToken(sessionToken),
+          expiresAt,
+        },
+      })
 
-    await this.prisma.auditLog.create({
-      data: {
-        actorUserId: user.id,
-        action: 'USER_LOGIN',
-        entityType: 'USER',
-        entityId: user.id,
-        result: 'SUCCESS',
-      },
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          action: 'USER_LOGIN',
+          entityType: 'USER',
+          entityId: user.id,
+          result: 'SUCCESS',
+        },
+      })
     })
 
     return {

@@ -1,4 +1,5 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
 import { AuthService } from './auth.service'
 
 describe('AuthService', () => {
@@ -16,9 +17,15 @@ describe('AuthService', () => {
       updateMany: jest.fn(),
     },
     auditLog: { create: jest.fn() },
+    $transaction: jest.fn(),
   }
 
-  beforeEach(() => jest.clearAllMocks())
+  beforeEach(() => {
+    jest.clearAllMocks()
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) =>
+      callback(prisma),
+    )
+  })
 
   it('registers a user with a normalized email and never returns the password hash', async () => {
     prisma.user.findUnique.mockResolvedValue(null)
@@ -51,6 +58,7 @@ describe('AuthService', () => {
       status: 'ACTIVE',
     })
     expect(result).not.toHaveProperty('passwordHash')
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
   it('rejects registration when the email is already registered', async () => {
@@ -94,5 +102,42 @@ describe('AuthService', () => {
         data: expect.objectContaining({ revokedAt: expect.any(Date) }),
       }),
     )
+  })
+
+  it('maps a concurrent unique email violation (P2002) to ConflictException', async () => {
+    prisma.user.findUnique.mockResolvedValue(null)
+    prisma.user.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.12.0',
+      }),
+    )
+    const service = new AuthService(prisma as never, passwordService as never)
+
+    await expect(
+      service.register({
+        email: 'race@example.com',
+        fullName: 'Race User',
+        password: 'correct horse battery staple',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException)
+  })
+
+  it('creates session and login audit atomically inside a transaction', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'person@example.com',
+      fullName: 'Person Example',
+      passwordHash: 'stored-hash',
+      status: 'ACTIVE',
+    })
+    passwordService.verify.mockResolvedValue(true)
+    const service = new AuthService(prisma as never, passwordService as never)
+
+    await service.login({ email: 'person@example.com', password: 'correct horse battery staple' })
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+    expect(prisma.userSession.create).toHaveBeenCalledTimes(1)
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1)
   })
 })

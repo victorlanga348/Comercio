@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
+import { hasAdminRole } from '../common/authorization'
+import { isPrismaKnownError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
 
 export type MembershipRole = 'OWNER' | 'MANAGER' | 'EDITOR'
@@ -52,20 +54,25 @@ export class MembershipService {
     if (existing) throw new ConflictException('O utilizador já pertence a este fornecedor.')
 
     return this.prisma.$transaction(async (tx) => {
-      const membership = await tx.supplierMembership.create({
-        data: { supplierId, userId: input.userId, role: input.role, status: 'ACTIVE' },
-        include: { user: { select: { id: true, email: true, fullName: true, status: true } } },
-      })
+      let membership
+      try {
+        membership = await tx.supplierMembership.create({
+          data: { supplierId, userId: input.userId, role: input.role, status: 'ACTIVE' },
+          include: { user: { select: { id: true, email: true, fullName: true, status: true } } },
+        })
+      } catch (error) {
+        if (isPrismaKnownError(error, 'P2002')) {
+          throw new ConflictException('O utilizador já pertence a este fornecedor.')
+        }
+        throw error
+      }
       await tx.auditLog.create({ data: { actorUserId, action: 'SUPPLIER_MEMBER_ADDED', entityType: 'SUPPLIER_MEMBERSHIP', entityId: membership.id, result: 'SUCCESS', afterData: { supplierId, userId: input.userId, role: input.role } } })
       return membership
     })
   }
 
   private async assertCanManage(actorUserId: string, supplierId: string): Promise<ManagementContext> {
-    const administrator = await this.prisma.userRole.findFirst({
-      where: { userId: actorUserId, role: { code: 'ADMIN' } },
-    })
-    if (administrator) return { isAdmin: true }
+    if (await hasAdminRole(this.prisma, actorUserId)) return { isAdmin: true }
 
     const membership = await this.prisma.supplierMembership.findFirst({
       where: { supplierId, userId: actorUserId, status: 'ACTIVE' },

@@ -73,6 +73,7 @@ describe('Catalog HTTP flow', () => {
   let baseUrl = ''
 
   const runId = `${Date.now()}-${randomUUID().slice(0, 8)}`
+  const trustedOrigin = 'http://localhost:5173'
   const password = 'correct horse battery staple'
   const memberEmail = `s2-catalog-member-${runId}@example.test`
   const adminEmail = `s2-catalog-admin-${runId}@example.test`
@@ -119,7 +120,9 @@ describe('Catalog HTTP flow', () => {
   beforeAll(async () => {
     app = await NestFactory.create(AppModule)
     app.setGlobalPrefix('api')
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }))
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    )
     await app.listen(0, '127.0.0.1')
     baseUrl = await app.getUrl()
     prisma = app.get(PrismaService)
@@ -227,6 +230,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: adminCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         name: categoryName,
@@ -244,6 +248,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: adminCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         categoryId: createdCategory.id,
@@ -262,6 +267,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: adminCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         type: AdministrativeLocationType.PROVINCE,
@@ -320,6 +326,35 @@ describe('Catalog HTTP flow', () => {
         }),
       ]),
     )
+
+    const duplicateCategoryResponse = await fetch(`${baseUrl}/api/catalog/categories`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: adminCookie,
+        origin: trustedOrigin,
+      },
+      body: JSON.stringify({
+        name: 'Duplicada',
+        slug: categorySlug,
+      }),
+    })
+    expect(duplicateCategoryResponse.status).toBe(409)
+
+    const invalidFkProductResponse = await fetch(`${baseUrl}/api/catalog/products`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: adminCookie,
+        origin: trustedOrigin,
+      },
+      body: JSON.stringify({
+        categoryId: randomUUID(),
+        name: 'Produto FK invalida',
+        slug: `s2-bad-fk-${runId}`,
+      }),
+    })
+    expect(invalidFkProductResponse.status).toBe(400)
   }, 30_000)
 
   it('handles an authenticated product request and approved administrative review', async () => {
@@ -341,6 +376,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: memberCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         name: requestName,
@@ -384,6 +420,7 @@ describe('Catalog HTTP flow', () => {
         headers: {
           'content-type': 'application/json',
           cookie: adminCookie,
+          origin: trustedOrigin,
         },
         body: JSON.stringify({
           status: ProductRequestStatus.APPROVED,
@@ -400,6 +437,38 @@ describe('Catalog HTTP flow', () => {
       reviewedById: adminUserId,
     })
     expect(reviewedRequest.reviewedAt).toBeTruthy()
+
+    const pendingReviewResponse = await fetch(
+      `${baseUrl}/api/catalog/product-requests/${createdRequest.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+          origin: trustedOrigin,
+        },
+        body: JSON.stringify({
+          status: ProductRequestStatus.PENDING,
+        }),
+      },
+    )
+    expect(pendingReviewResponse.status).toBe(400)
+
+    const duplicateReviewResponse = await fetch(
+      `${baseUrl}/api/catalog/product-requests/${createdRequest.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+          origin: trustedOrigin,
+        },
+        body: JSON.stringify({
+          status: ProductRequestStatus.REJECTED,
+        }),
+      },
+    )
+    expect(duplicateReviewResponse.status).toBe(409)
   }, 30_000)
 
   it('rejects non-administrator access to administrative catalog operations', async () => {
@@ -408,6 +477,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: memberCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         name: `Pedido Rejeicao Admin ${runId}`,
@@ -423,6 +493,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: memberCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         name: `Categoria Proibida ${runId}`,
@@ -436,6 +507,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: memberCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         categoryId: randomUUID(),
@@ -450,6 +522,7 @@ describe('Catalog HTTP flow', () => {
       headers: {
         'content-type': 'application/json',
         cookie: memberCookie,
+        origin: trustedOrigin,
       },
       body: JSON.stringify({
         type: AdministrativeLocationType.PROVINCE,
@@ -471,6 +544,7 @@ describe('Catalog HTTP flow', () => {
         headers: {
           'content-type': 'application/json',
           cookie: memberCookie,
+          origin: trustedOrigin,
         },
         body: JSON.stringify({
           status: ProductRequestStatus.APPROVED,

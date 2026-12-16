@@ -1,8 +1,8 @@
 import { ProductRequestStatus } from '@prisma/client'
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
 
 export class ReviewProductRequestDto {
-  @IsEnum(ProductRequestStatus)
+  @IsIn([ProductRequestStatus.APPROVED, ProductRequestStatus.REJECTED])
   status!: ProductRequestStatus
 
   @IsOptional()
