@@ -8,7 +8,9 @@ import { HealthModule } from './health/health.module'
 import { OffersModule } from './offers/offers.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { SearchModule } from './search/search.module'
+import { StorageModule } from './storage/storage.module'
 import { SupplierMembershipModule } from './suppliers/supplier-membership.module'
+import { VerificationModule } from './verification/verification.module'
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { SupplierMembershipModule } from './suppliers/supplier-membership.module
     SupplierMembershipModule,
     OffersModule,
     SearchModule,
+    StorageModule,
+    VerificationModule,
     HealthModule,
   ],
   providers: [

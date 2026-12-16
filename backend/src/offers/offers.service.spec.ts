@@ -340,6 +340,11 @@ describe('OffersService', () => {
     expect(publicOffer).not.toHaveProperty('notes')
     expect(publicOffer?.capacity).not.toHaveProperty('notes')
     expect(publicOffer?.supplier.supplyAreas[0]).not.toHaveProperty('notes')
+    expect(publicOffer?.supplier.verification).toMatchObject({
+      status: 'REGISTERED',
+      verifiedAt: null,
+      disclaimer: expect.stringContaining('não constitui garantia absoluta'),
+    })
     expect(prisma.supplierProduct.findFirst).toHaveBeenLastCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

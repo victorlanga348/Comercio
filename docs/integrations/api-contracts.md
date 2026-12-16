@@ -1,7 +1,7 @@
 # Contratos de API
 
-Estado: IMPLEMENTED_PARTIAL (S1–S4 implementadas no prefixo `/api`; S5–S7 pendentes).  
-Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S4.
+Estado: IMPLEMENTED_PARTIAL (S1–S5 implementadas no prefixo `/api`; S6–S7 pendentes).  
+Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S5.
 
 ## Convenções gerais
 
@@ -49,3 +49,14 @@ Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S4.
   - Filtros combináveis: `q`, `supplierId`, `productId`, `categoryId` (expande subcategorias activas), `locationId` (expande hierarquia administrativa e considera apenas `supplier_locations.is_public = true`), `supplyAreaLocationId` (expande hierarquia sobre `supplier_supply_areas`), `origin` (`NATIONAL` | `IMPORTED` | `MIXED` | `UNKNOWN` sobre `COALESCE(verifiedOrigin, declaredOrigin)`), `availability` (`AVAILABLE` | `UNAVAILABLE` | `UNKNOWN`).
   - Paginação e ordenação: `page` (padrão `1`), `pageSize` (`1..50`, padrão `20`), `sort` (`relevance` | `updatedAt`).
   - Resposta: `{ items, total, page, pageSize, hasNext, rankingPolicy }`, onde `rankingPolicy` é `national-priority-v1` (em `relevance`, prioriza compatibilidade textual + `NATIONAL` verificada > `NATIONAL` declarada > `MIXED` > `IMPORTED` > `UNKNOWN` + disponibilidade, sem ocultar ofertas importadas compatíveis) ou `updated-at-desc-v1`.
+
+## Endpoints S5 (implementados)
+
+- `GET /api/suppliers/:supplierId/verification` — consulta do estado e histórico de verificação pelo fornecedor (`OWNER`/`MANAGER`) ou `ADMIN`/`MODERATOR` (omitem-se `checks[].notes` e `storageKey` ao fornecedor).
+- `POST /api/suppliers/:supplierId/verification/documents` — upload privado `multipart/form-data` (`file` até `5 MB`, `application/pdf` / `image/jpeg` / `image/png` com validação de magic bytes + SHA-256, `documentType`, `validUntil?`). Transita o caso activo para `DOCUMENTS_SUBMITTED`.
+- `GET /api/verification/cases` e `GET /api/verification/cases/:caseId` — listagem e detalhe para `ADMIN`/`MODERATOR` (com filtro opcional `status`).
+- `POST /api/verification/cases/:caseId/start-review` — inicia análise (`UNDER_REVIEW`, `ADMIN`/`MODERATOR`).
+- `POST /api/verification/cases/:caseId/checks` — regista verificação individual imutável (`code`, `result`, `verificationDocumentId?`, `notes?`).
+- `POST /api/verification/cases/:caseId/decide` — regista decisão formal (`APPROVE`, `REJECT`, `REQUEST_UPDATE`, `SUSPEND`, `REOPEN`) com `reason` obrigatório e bloqueio `FOR UPDATE`.
+- `GET /api/verification/documents/:documentId/download` — descarga autenticada (`ADMIN`/`MODERATOR` ou `OWNER`/`MANAGER` do fornecedor) com `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`.
+- Projecção pública (`GET /api/suppliers/:supplierId`, `GET /api/public/offers/:offerId`, `GET /api/public/search`): inclui `verification: { status, verifiedAt, disclaimer }` sem documentos, motivos internos, checks ou chaves de storage.

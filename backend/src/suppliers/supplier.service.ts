@@ -4,11 +4,14 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common'
 import { Prisma, SupplierStatus } from '@prisma/client'
 import { hasAdminRole } from '../common/authorization'
 import { isPrismaKnownError, mapPrismaConstraintError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
+import { serializePublicVerification } from '../verification/public-verification.serializer'
+import { VerificationService } from '../verification/verification.service'
 import { CreateContactDto } from './dto/create-contact.dto'
 import { CreateSupplierLocationDto } from './dto/create-location.dto'
 import { CreateSupplierDto } from './dto/create-supplier.dto'
@@ -25,7 +28,10 @@ type SupplierInput = CreateSupplierDto | UpdateSupplierDto
 
 @Injectable()
 export class SupplierService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly verificationService?: VerificationService,
+  ) {}
 
   async create(actorUserId: string, input: CreateSupplierDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -61,9 +67,19 @@ export class SupplierService {
           },
         },
         types: { select: { supplierType: { select: { id: true, name: true, isActive: true } } } },
+        verificationCases: {
+          where: { isActive: true },
+          take: 1,
+          select: { status: true, resolvedAt: true },
+        },
       },
     })
-    return supplier?.status === 'APPROVED' ? supplier : null
+    if (supplier?.status !== 'APPROVED') return null
+    const { verificationCases, ...publicData } = supplier
+    return {
+      ...publicData,
+      verification: serializePublicVerification(verificationCases?.[0]),
+    }
   }
 
   listTypes() {
@@ -439,7 +455,10 @@ export class SupplierService {
     if (request.status !== 'PENDING') throw new BadRequestException('O pedido já foi revisto.')
     const data = input.status === 'APPROVED' ? this.approvedSupplierData(request.afterData) : undefined
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.supplier.findUnique({ where: { id: request.supplierId }, select: { status: true } })
+      const current = await tx.supplier.findUnique({
+        where: { id: request.supplierId },
+        select: { status: true, displayName: true, legalName: true },
+      })
       if (current?.status !== 'APPROVED') throw new BadRequestException('O fornecedor não está aprovado.')
       if (data) {
         const supplierUpdate = await tx.supplier.updateMany({ where: { id: request.supplierId, status: 'APPROVED' }, data })
@@ -450,6 +469,18 @@ export class SupplierService {
         data: { status: input.status, reviewNotes: input.reviewNotes, reviewedById: actorUserId, reviewedAt: new Date() },
       })
       if (reviewedResult.count !== 1) throw new BadRequestException('O pedido já foi revisto.')
+      if (
+        data &&
+        ((data.displayName !== undefined && data.displayName !== current.displayName) ||
+          (data.legalName !== undefined && data.legalName !== current.legalName))
+      ) {
+        await this.verificationService?.reopenForCriticalChangeInTx(
+          tx,
+          actorUserId,
+          request.supplierId,
+          'Alteração crítica de identidade aprovada',
+        )
+      }
       const reviewed = await tx.supplierChangeRequest.findUnique({ where: { id: requestId } })
       await this.audit(tx, actorUserId, `SUPPLIER_CHANGE_${input.status}`, 'SUPPLIER_CHANGE_REQUEST', requestId, { status: input.status, reviewNotes: input.reviewNotes, data }, { beforeData: request.beforeData, requestedById: request.requestedById })
       return reviewed

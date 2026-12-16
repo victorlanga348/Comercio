@@ -68,6 +68,41 @@ enum AvailabilityStatus {
   UNKNOWN
 }
 
+enum VerificationStatus {
+  REGISTERED
+  DOCUMENTS_SUBMITTED
+  UNDER_REVIEW
+  VERIFIED
+  PENDING_UPDATE
+  SUSPENDED
+  REJECTED
+}
+
+enum VerificationDocumentType {
+  IDENTITY
+  TAX_OR_LICENSE
+  ADDRESS_PROOF
+  ASSOCIATION_STATUTE
+  OTHER
+}
+
+enum VerificationCheckResult {
+  PENDING
+  PASS
+  FAIL
+  NOT_APPLICABLE
+}
+
+enum VerificationDecisionType {
+  SUBMIT
+  START_REVIEW
+  APPROVE
+  REJECT
+  REQUEST_UPDATE
+  SUSPEND
+  REOPEN
+}
+
 model User {
   id                      String               @id @default(uuid()) @db.Uuid
   email                   String               @unique @db.VarChar(320)
@@ -84,8 +119,13 @@ model User {
   reviewedProductRequests ProductRequest[]     @relation("ProductRequestReviewer")
   supplierChangeRequests  SupplierChangeRequest[] @relation("SupplierChangeRequestRequester")
   reviewedSupplierChanges  SupplierChangeRequest[] @relation("SupplierChangeRequestReviewer")
-  availabilityChanges     SupplierProductAvailabilityHistory[] @relation("AvailabilityHistoryActor")
-  verifiedOffers          SupplierProduct[]                    @relation("OfferOriginVerifier")
+  availabilityChanges          SupplierProductAvailabilityHistory[] @relation("AvailabilityHistoryActor")
+  verifiedOffers               SupplierProduct[]                    @relation("OfferOriginVerifier")
+  storedFiles                  StoredFile[]
+  assignedVerificationCases    VerificationCase[]                   @relation("VerificationCaseAssignee")
+  submittedVerificationDocs    VerificationDocument[]               @relation("VerificationDocumentSubmitter")
+  verificationChecks           VerificationCheck[]                  @relation("VerificationCheckActor")
+  verificationDecisions        VerificationDecision[]               @relation("VerificationDecisionActor")
 
   @@map("users")
 }
@@ -156,8 +196,9 @@ model Supplier {
   supplyAreas SupplierSupplyArea[]
   types       SupplierTypeAssignment[]
   contacts    SupplierContact[]
-  changeRequests SupplierChangeRequest[] @relation("SupplierChangeRequests")
-  offers      SupplierProduct[]
+  changeRequests    SupplierChangeRequest[] @relation("SupplierChangeRequests")
+  offers            SupplierProduct[]
+  verificationCases VerificationCase[]
 
   @@index([status, displayName])
   @@map("suppliers")
@@ -464,4 +505,97 @@ model SupplierProductModality {
   @@id([supplierProductId, modalityId])
   @@index([modalityId, supplierProductId])
   @@map("supplier_product_modalities")
+}
+
+model StoredFile {
+  id                     String                 @id @default(uuid()) @db.Uuid
+  storageKey             String                 @unique @map("storage_key") @db.VarChar(120)
+  originalName           String                 @map("original_name") @db.VarChar(255)
+  mimeType               String                 @map("mime_type") @db.VarChar(120)
+  sizeBytes              Int                    @map("size_bytes")
+  checksumSha256         String                 @map("checksum_sha256") @db.VarChar(64)
+  createdById            String?                @map("created_by_id") @db.Uuid
+  createdAt              DateTime               @default(now()) @map("created_at")
+  deletedAt              DateTime?              @map("deleted_at")
+  createdBy              User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  verificationDocuments  VerificationDocument[]
+
+  @@index([createdAt])
+  @@map("stored_files")
+}
+
+model VerificationCase {
+  id              String                 @id @default(uuid()) @db.Uuid
+  supplierId      String                 @map("supplier_id") @db.Uuid
+  status          VerificationStatus     @default(REGISTERED)
+  isActive        Boolean                @default(true) @map("is_active")
+  assignedToId    String?                @map("assigned_to_id") @db.Uuid
+  openedAt        DateTime               @default(now()) @map("opened_at")
+  submittedAt     DateTime?              @map("submitted_at")
+  reviewStartedAt DateTime?              @map("review_started_at")
+  resolvedAt      DateTime?              @map("resolved_at")
+  reopenedAt      DateTime?              @map("reopened_at")
+  reopenReason    String?                @map("reopen_reason") @db.VarChar(500)
+  currentReason   String?                @map("current_reason") @db.VarChar(500)
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+  supplier        Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  assignedTo      User?                  @relation("VerificationCaseAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  documents       VerificationDocument[]
+  checks          VerificationCheck[]
+  decisions       VerificationDecision[]
+
+  @@index([supplierId, status, createdAt])
+  @@index([status, updatedAt])
+  @@map("verification_cases")
+}
+
+model VerificationDocument {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  verificationCaseId String                   @map("verification_case_id") @db.Uuid
+  storedFileId       String                   @map("stored_file_id") @db.Uuid
+  documentType       VerificationDocumentType @map("document_type")
+  submittedById      String?                  @map("submitted_by_id") @db.Uuid
+  submittedAt        DateTime                 @default(now()) @map("submitted_at")
+  validUntil         DateTime?                @map("valid_until")
+  verificationCase   VerificationCase         @relation(fields: [verificationCaseId], references: [id], onDelete: Cascade)
+  storedFile         StoredFile               @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  submittedBy        User?                    @relation("VerificationDocumentSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  checks             VerificationCheck[]
+
+  @@index([verificationCaseId, submittedAt])
+  @@map("verification_documents")
+}
+
+model VerificationCheck {
+  id                     String                  @id @default(uuid()) @db.Uuid
+  verificationCaseId     String                  @map("verification_case_id") @db.Uuid
+  verificationDocumentId String?                 @map("verification_document_id") @db.Uuid
+  code                   String                  @db.VarChar(80)
+  result                 VerificationCheckResult
+  notes                  String?                 @db.VarChar(500)
+  checkedById            String?                 @map("checked_by_id") @db.Uuid
+  checkedAt              DateTime                @default(now()) @map("checked_at")
+  verificationCase       VerificationCase        @relation(fields: [verificationCaseId], references: [id], onDelete: Cascade)
+  verificationDocument   VerificationDocument?   @relation(fields: [verificationDocumentId], references: [id], onDelete: SetNull)
+  checkedBy              User?                   @relation("VerificationCheckActor", fields: [checkedById], references: [id], onDelete: SetNull)
+
+  @@index([verificationCaseId, checkedAt])
+  @@map("verification_checks")
+}
+
+model VerificationDecision {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  verificationCaseId String                   @map("verification_case_id") @db.Uuid
+  decisionType       VerificationDecisionType @map("decision_type")
+  fromStatus         VerificationStatus       @map("from_status")
+  toStatus           VerificationStatus       @map("to_status")
+  reason             String?                  @db.VarChar(500)
+  decidedById        String?                  @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime                 @default(now()) @map("decided_at")
+  verificationCase   VerificationCase         @relation(fields: [verificationCaseId], references: [id], onDelete: Cascade)
+  decidedBy          User?                    @relation("VerificationDecisionActor", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([verificationCaseId, decidedAt])
+  @@map("verification_decisions")
 }

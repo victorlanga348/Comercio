@@ -1,4 +1,8 @@
 import { AvailabilityStatus, OfferOrigin } from '@prisma/client'
+import {
+  PublicVerificationProjectionInput,
+  serializePublicVerification,
+} from '../verification/public-verification.serializer'
 
 export const PUBLIC_OFFER_SELECT = {
   id: true,
@@ -39,6 +43,11 @@ export const PUBLIC_OFFER_SELECT = {
           id: true,
           location: { select: { id: true, name: true, code: true, type: true } },
         },
+      },
+      verificationCases: {
+        where: { isActive: true },
+        take: 1,
+        select: { status: true, resolvedAt: true },
       },
     },
   },
@@ -97,6 +106,7 @@ export interface RawPublicOffer {
       id: string
       location: { id: string; name: string; code: string; type: string }
     }>
+    verificationCases?: PublicVerificationProjectionInput[]
   }
   prices: Array<{ id: string; amount: unknown; currency: string; validFrom: Date }>
   capacities: Array<{
@@ -133,6 +143,7 @@ export function serializePublicOffer(offer: RawPublicOffer) {
         id: area.id,
         location: area.location,
       })),
+      verification: serializePublicVerification(offer.supplier.verificationCases?.[0]),
     },
     price: latestPrice
       ? {

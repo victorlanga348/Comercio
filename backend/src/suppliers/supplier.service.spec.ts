@@ -171,4 +171,52 @@ describe('SupplierService', () => {
       service.deleteSupplyArea('user-1', 'supplier-1', 'area-1'),
     ).resolves.toEqual({ deleted: true })
   })
+
+  it('reopens verification on critical identity change approval and returns public disclaimer without raw cases', async () => {
+    const verificationMock = { reopenForCriticalChangeInTx: jest.fn() }
+    prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
+    prisma.supplier.findUnique.mockResolvedValue({
+      id: 'supplier-1',
+      status: 'APPROVED',
+      displayName: 'Nome antigo',
+      legalName: null,
+    })
+    prisma.supplier.updateMany.mockResolvedValue({ count: 1 })
+    prisma.supplierChangeRequest.updateMany.mockResolvedValue({ count: 1 })
+    prisma.supplierChangeRequest.findUnique
+      .mockResolvedValueOnce({
+        id: 'change-1',
+        supplierId: 'supplier-1',
+        status: 'PENDING',
+        afterData: { displayName: 'Nome novo' },
+      })
+      .mockResolvedValueOnce({ id: 'change-1', status: 'APPROVED' })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+
+    const service = new SupplierService(prisma as never, verificationMock as never)
+    await service.reviewChange('admin-1', 'change-1', { status: 'APPROVED' })
+    expect(verificationMock.reopenForCriticalChangeInTx).toHaveBeenCalledWith(
+      prisma,
+      'admin-1',
+      'supplier-1',
+      'Alteração crítica de identidade aprovada',
+    )
+
+    prisma.supplier.findUnique.mockResolvedValueOnce({
+      id: 'supplier-1',
+      displayName: 'Nome novo',
+      status: 'APPROVED',
+      contacts: [],
+      locations: [],
+      supplyAreas: [],
+      types: [],
+      verificationCases: [{ status: 'VERIFIED', resolvedAt: new Date('2026-12-16T00:00:00Z') }],
+    })
+    const profile = await service.publicProfile('supplier-1')
+    expect(profile).not.toHaveProperty('verificationCases')
+    expect(profile?.verification).toMatchObject({
+      status: 'VERIFIED',
+      disclaimer: expect.stringContaining('não constitui garantia absoluta'),
+    })
+  })
 })
