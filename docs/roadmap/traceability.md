@@ -4,17 +4,17 @@ Estado: MIXED; cada linha regista o estado da implementação e da evidência co
 
 | Etapa | Decisão | Requisito | Documentação | Tarefa | Sprint | Implementação | Teste | Evidência |
 |---|---|---|---|---|---|---|---|---|
-| 10 | DEC-10-01 acesso básico gratuito | RF01, RF03 | product/PRD.md; business-rules.md | TASK-009 | S6 | PENDING | TEST-ACCEPT-01 | NOT_RUN |
-| 11 | DEC-11-01 denúncias autenticadas | RF13, RF14 | administration/reports-and-moderation.md | TASK-006 | S4 | PENDING | TEST-SEC-01 | NOT_RUN |
-| 12 | DEC-12-01 Skeleton Screens/manutenção | RF19 | product/search-and-discovery.md; operations/observability.md | TASK-005 | S3/S5 | PENDING | TEST-UX-01 | NOT_RUN |
-| 13 | DEC-13-01 stack e monólito modular | RF01–RF20; NFR01–NFR09 | architecture/*; integrations/* | TASK-002/TASK-004/TASK-007 | S1–S3 | PENDING | TEST-INT-01 | NOT_RUN |
+| 10 | DEC-10-01 acesso básico gratuito | RF01, RF03 | product/PRD.md; business-rules.md | TASK-009 | S7/S9 | PENDING | TEST-ACCEPT-01 | NOT_RUN |
+| 11 | DEC-11-01 denúncias autenticadas | RF13, RF14 | administration/reports-and-moderation.md | TASK-006 | S6 | PENDING | TEST-SEC-01 | NOT_RUN |
+| 12 | DEC-12-01 Skeleton Screens/manutenção | RF19 | product/search-and-discovery.md; operations/observability.md | TASK-005 | S7 | PENDING | TEST-UX-01 | NOT_RUN |
+| 13 | DEC-13-01 stack e monólito modular | RF01–RF20; NFR01–NFR09 | architecture/*; integrations/* | TASK-002/TASK-004/TASK-007 | S0–S8 | IN_PROGRESS | TEST-INT-01 | PARTIAL — validação local S0–S3 (unitários, HTTP e Docker Compose `S3-T006`); falta S4–S8 |
 | Sprint 0 | DEC-13-02 frontend React + Vite | NFR01, NFR04, NFR09 | architecture/stack.md; operations/DEV_STARTUP.md | S0-T001–S0-T005 | S0 | DONE | TEST-S0-01 | PASS local; revisão agy BLOCKED; proprietário validou em 2026-12-15 |
-| 14 | DEC-14-01 relacional/3FN/integridade | RF04, RF05, RF09, RF15, RF17; NFR03/NFR06/NFR07 | architecture/data-model.md; database-design.md | S1-T001 | S1/S2 | IN_PROGRESS | TEST-DATA-01 | PARTIAL |
-| 9 | DEC-09-01 identidade e acesso | RF06, RF11 | integrations/authentication.md; administration/roles-and-permissions.md | S1-T002/S1-T003 | S1 | DONE | TEST-AUTH-01/TEST-AUTHZ-01 | PASS unitário e HTTP local; Docker BLOCKED; proprietário validou em 2026-12-15 |
-| 13 | DEC-13-03 auditoria operacional | RF15 | administration/audit-log.md | S1-T004 | S1 | IN_PROGRESS | TEST-AUDIT-01 | PASS |
+| 14 | DEC-14-01 relacional/3FN/integridade | RF04, RF05, RF09, RF15, RF17; NFR03/NFR06/NFR07 | architecture/data-model.md; database-design.md | S1-T001 | S1–S4 | IN_PROGRESS | TEST-DATA-01 | PARTIAL — migrações S1–S3 aplicadas; modelos de ofertas na S4 |
+| 9 | DEC-09-01 identidade e acesso | RF06, RF11 | integrations/authentication.md; administration/roles-and-permissions.md | S1-T002/S1-T003 | S1 | DONE | TEST-AUTH-01/TEST-AUTHZ-01 | PASS unitário e HTTP local; Docker validado em `S3-T006`; proprietário validou em 2026-12-15 |
+| 13 | DEC-13-03 auditoria operacional | RF15 | administration/audit-log.md | S1-T004 | S1–S3 | IN_PROGRESS | TEST-AUDIT-01 | PASS local — eventos S1–S3 registados; eventos S4–S6 pendentes |
 | 14 | DEC-14-01 catálogo e geografia | RF02, RF05, RF09, RF10 | product/product-catalog.md; architecture/data-model.md | S2-T001/S2-T002/S2-T003 | S2 | DONE | TEST-CATALOG-01 | PASS unitário e HTTP local; seed de catálogo futuro por falta de dataset aprovado; proprietário validou em 2026-12-15 |
-| 16 | DEC-16-01 gestão de fornecedores aprovada | RF03–RF07, RF11, RF18 | product/supplier-management.md; administration/supplier-approval.md; architecture/data-model.md | S3-T001–S3-T005 | S3 | DONE | TEST-SUPPLIER-01 | PASS unitário e HTTP do fluxo principal/admin; revisão agy PASS após correcções; Docker NOT_RUN por adiamento aprovado; proprietário validou em 2026-12-15 |
-| 15 | DEC-15-01 MVP/piloto/lanzamento | RF01–RF20 | product/roadmap.md; roadmap/master-plan.md | TASK-008/TASK-010 | S5/S6 | PENDING | quality/quality-gates.md | NOT_RUN |
+| 16 | DEC-16-01 gestão de fornecedores aprovada | RF03–RF07, RF11, RF18 | product/supplier-management.md; administration/supplier-approval.md; architecture/data-model.md | S3-T001–S3-T006 | S3 | DONE | TEST-SUPPLIER-01 | PASS local (14 suites/48 testes, lint, build) + PASS Docker Compose (`npm ci`, healthchecks, `/api/health`); S3 validada em 2026-12-15; `S3-T006` validado em 2026-12-16 |
+| 15 | DEC-15-01 MVP/piloto/lançamento | RF01–RF20 | product/roadmap.md; roadmap/master-plan.md | TASK-008/TASK-010 | S8/S9 | PENDING | quality/quality-gates.md | NOT_RUN |
 
 ## Cadeia operacional
 

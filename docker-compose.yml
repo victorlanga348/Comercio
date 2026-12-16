@@ -1,17 +1,19 @@
+# Desenvolvimento local apenas — NAO usar em producao.
+# Todas as variaveis obrigatorias devem vir do ficheiro .env (nunca versionado; usar .env.example como modelo).
 services:
   database:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: directorio
-      POSTGRES_USER: directorio
-      POSTGRES_PASSWORD: directorio_dev
+      POSTGRES_DB: ${POSTGRES_DB:?Configure POSTGRES_DB no ficheiro .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Configure POSTGRES_USER no ficheiro .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no ficheiro .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:?Configure POSTGRES_PORT no ficheiro .env}:5432"
     volumes:
       - directorio-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U directorio -d directorio"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,11 +23,18 @@ services:
       context: ./backend
     restart: unless-stopped
     environment:
-      NODE_ENV: development
-      PORT: 3000
-      DATABASE_URL: postgresql://directorio:directorio_dev@database:5432/directorio?schema=public
+      NODE_ENV: ${NODE_ENV:?Configure NODE_ENV no ficheiro .env}
+      PORT: ${PORT:?Configure PORT no ficheiro .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Configure CORS_ORIGIN no ficheiro .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:?Configure POSTGRES_USER no ficheiro .env}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no ficheiro .env}@database:5432/${POSTGRES_DB:?Configure POSTGRES_DB no ficheiro .env}?schema=public
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${PORT:?Configure PORT no ficheiro .env}:${PORT:?Configure PORT no ficheiro .env}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "const port = process.env.PORT; if (!port) process.exit(1); fetch('http://127.0.0.1:' + port + '/api/health').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1));"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       database:
         condition: service_healthy

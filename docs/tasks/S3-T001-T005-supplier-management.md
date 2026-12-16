@@ -14,10 +14,11 @@ Permitir registo, submissão, gestão isolada e publicação aprovada de fornece
 - contactos com autorização de publicação;
 - submissão, aprovação, rejeição, suspensão e reactivação;
 - pedidos de alteração crítica;
-- instalações, áreas de fornecimento e membros existentes;
+- instalações (`SupplierLocation`) e áreas de fornecimento (`SupplierSupplyArea`) no modelo Prisma e nas leituras de fornecedor (CRUD dedicado transferido para a S4);
+- membros existentes;
 - testes unitários e HTTP reais contra PostgreSQL.
 
-Ficam fora: ofertas, preços, capacidade por produto, disponibilidade (S4); verificação documental (S5); interface final (S7); integrações externas e seeds de negócio.
+Ficam fora: ofertas, preços, capacidade por produto, disponibilidade e CRUD dedicado de unidades, instalações e áreas (S4); verificação documental (S5); interface final (S7); integrações externas e seeds de negócio. O hardening pós-revisão, a validação Docker e o fecho documental pré-S4 estão registados em [S3-T006](S3-T006-pre-s4-close.md).
 
 ## Dependências e riscos
 

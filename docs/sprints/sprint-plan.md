@@ -1,6 +1,6 @@
 # Plano de 10 sprints
 
-Estado: PROPOSED — plano de execução técnica, ainda não aprovado como calendário ou compromisso de implementação.  
+Estado: EXECUTING (S0–S3 DONE; S4 próxima) — sequência adoptada como guia técnico; datas, durações, capacidade e responsáveis permanecem PENDENTES DE APROVAÇÃO.  
 Origem: proposta de execução apresentada pelo proprietário do projecto, alinhada com as Etapas 1–15 e com o documento mestre.
 
 Este plano organiza a execução desde a preparação do ambiente até ao piloto e à preparação da expansão nacional. Não define datas, durações, estimativas ou conclusão automática. Cada sprint só passa a `DONE` com critérios, revisão e evidências aprovadas.

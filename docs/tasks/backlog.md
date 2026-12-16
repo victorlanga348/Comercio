@@ -16,10 +16,11 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 | S1-T003 | Fecho | Revalidar identidade, sessões, autorização e auditoria; documentar limites e pendências. | TASK-002/TASK-003 | DONE |
 | S2-T003 | Fecho | Validar catálogo, localização, pedidos e autorização por HTTP; preparar o fecho documental da S2. | TASK-004 | DONE |
 | S3-T001–S3-T005 | Fecho | Implementar e validar gestão de fornecedores, estados, privacidade, auditoria e alterações críticas. | S2-T003 | DONE — proprietário validou em 2026-12-15 |
-| TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | REVIEW — S3 pronta para validação |
+| S3-T006 | Fecho | Hardening HTTP/CSRF/transacções, ESLint, Docker (`npm ci` + healthcheck) e sincronização documental pré-S4. | S3-T001–S3-T005 | DONE — proprietário validou em 2026-12-16 |
+| TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | IN_PROGRESS — S2/S3 DONE; ofertas, origem, pesquisa e CRUD de unidades/instalações/áreas na S4 |
 | TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
 | TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | BACKLOG |
 | TASK-007 | Operação | Object storage público/privado, ambientes e pipeline. | TASK-002 | BACKLOG |
-| TASK-008 | Qualidade | Testes funcional, integração, segurança, integridade e recuperação. | TASK-004–007 | BACKLOG |
+| TASK-008 | Qualidade | Testes funcional, integração, segurança (inclui timing oracle no login, rate limit distribuído e auditoria formal), integridade e recuperação. | TASK-004–007 | BACKLOG |
 | TASK-009 | Produto | Termos, privacidade, critérios e suporte. | validação legal | BLOCKED |
 | TASK-010 | Lançamento | Piloto Maputo/Matola, medição e correcções. | TASK-008/009 | BACKLOG |
