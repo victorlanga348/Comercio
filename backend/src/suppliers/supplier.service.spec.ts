@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common'
+import { Prisma } from '@prisma/client'
 import { SupplierService } from './supplier.service'
 
 describe('SupplierService', () => {
@@ -8,6 +9,9 @@ describe('SupplierService', () => {
     supplierContact: { create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
     supplierType: { findMany: jest.fn(), create: jest.fn(), findFirst: jest.fn() },
     supplierTypeAssignment: { create: jest.fn(), findUnique: jest.fn(), delete: jest.fn() },
+    supplierLocation: { create: jest.fn(), findFirst: jest.fn(), update: jest.fn(), delete: jest.fn() },
+    supplierSupplyArea: { create: jest.fn(), findFirst: jest.fn(), delete: jest.fn() },
+    administrativeLocation: { findFirst: jest.fn() },
     auditLog: { create: jest.fn() },
     userRole: { findFirst: jest.fn() },
     supplierChangeRequest: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
@@ -112,5 +116,59 @@ describe('SupplierService', () => {
     await expect(
       service.removeType('admin-1', 'supplier-1', 'type-1'),
     ).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('filters publicProfile locations by isPublic and manages supplier locations and supply areas with state guards', async () => {
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'APPROVED' })
+    const service = new SupplierService(prisma as never)
+
+    await service.publicProfile('supplier-1')
+    expect(prisma.supplier.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          locations: expect.objectContaining({
+            where: { isPublic: true },
+          }),
+        }),
+      }),
+    )
+
+    prisma.userRole.findFirst.mockResolvedValue(null)
+    prisma.supplierMembership.findFirst.mockResolvedValue({ role: 'OWNER', status: 'ACTIVE' })
+    prisma.$transaction.mockImplementation(async (callback: (tx: typeof prisma) => unknown) => callback(prisma))
+    prisma.supplier.findUnique.mockResolvedValue({ id: 'supplier-1', status: 'DRAFT' })
+    prisma.supplier.updateMany.mockResolvedValue({ count: 1 })
+    prisma.administrativeLocation.findFirst.mockResolvedValue({ id: 'loc-1', isActive: true })
+    prisma.supplierLocation.create.mockResolvedValue({ id: 'sloc-1', name: 'Armazém Zimpeto', isPublic: false })
+
+    await expect(
+      service.addLocation('user-1', 'supplier-1', { locationId: 'loc-1', name: 'Armazém Zimpeto' }),
+    ).resolves.toMatchObject({ id: 'sloc-1', isPublic: false })
+
+    prisma.supplierLocation.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.12.0',
+      }),
+    )
+    await expect(
+      service.addLocation('user-1', 'supplier-1', { locationId: 'loc-1', name: 'Armazém Zimpeto' }),
+    ).rejects.toBeInstanceOf(ConflictException)
+
+    prisma.supplierSupplyArea.create.mockResolvedValue({ id: 'area-1', supplierId: 'supplier-1', locationId: 'loc-1' })
+    await expect(
+      service.addSupplyArea('user-1', 'supplier-1', { locationId: 'loc-1', notes: 'Entregas diárias' }),
+    ).resolves.toMatchObject({ id: 'area-1' })
+
+    prisma.supplierLocation.findFirst.mockResolvedValue({ id: 'sloc-1', supplierId: 'supplier-1' })
+    prisma.supplierLocation.update.mockResolvedValue({ id: 'sloc-1', isPublic: true })
+    await expect(
+      service.updateLocation('user-1', 'supplier-1', 'sloc-1', { isPublic: true }),
+    ).resolves.toMatchObject({ isPublic: true })
+
+    prisma.supplierSupplyArea.findFirst.mockResolvedValue({ id: 'area-1', supplierId: 'supplier-1' })
+    await expect(
+      service.deleteSupplyArea('user-1', 'supplier-1', 'area-1'),
+    ).resolves.toEqual({ deleted: true })
   })
 })

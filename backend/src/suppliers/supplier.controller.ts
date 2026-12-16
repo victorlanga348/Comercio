@@ -1,9 +1,12 @@
 import { Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards } from '@nestjs/common'
 import { AuthenticatedRequest, SessionGuard } from '../auth/session.guard'
 import { CreateContactDto } from './dto/create-contact.dto'
+import { CreateSupplierLocationDto } from './dto/create-location.dto'
 import { CreateSupplierDto } from './dto/create-supplier.dto'
+import { CreateSupplyAreaDto } from './dto/create-supply-area.dto'
 import { UpdateSupplierDto } from './dto/update-supplier.dto'
 import { UpdateContactDto } from './dto/update-contact.dto'
+import { UpdateSupplierLocationDto } from './dto/update-location.dto'
 import { SupplierTypeDto } from './dto/supplier-type.dto'
 import { AssignSupplierTypeDto } from './dto/assign-supplier-type.dto'
 import { ReviewChangeDto } from './dto/review-change.dto'
@@ -99,6 +102,62 @@ export class SupplierController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.supplierService.deleteContact(request.user!.id, supplierId, contactId)
+  }
+
+  @Post(':supplierId/locations')
+  @UseGuards(SessionGuard)
+  addLocation(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Body() dto: CreateSupplierLocationDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.supplierService.addLocation(request.user!.id, supplierId, dto)
+  }
+
+  @Patch(':supplierId/locations/:supplierLocationId')
+  @UseGuards(SessionGuard)
+  updateLocation(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Param('supplierLocationId', new ParseUUIDPipe()) supplierLocationId: string,
+    @Body() dto: UpdateSupplierLocationDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.supplierService.updateLocation(
+      request.user!.id,
+      supplierId,
+      supplierLocationId,
+      dto,
+    )
+  }
+
+  @Delete(':supplierId/locations/:supplierLocationId')
+  @UseGuards(SessionGuard)
+  deleteLocation(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Param('supplierLocationId', new ParseUUIDPipe()) supplierLocationId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.supplierService.deleteLocation(request.user!.id, supplierId, supplierLocationId)
+  }
+
+  @Post(':supplierId/supply-areas')
+  @UseGuards(SessionGuard)
+  addSupplyArea(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Body() dto: CreateSupplyAreaDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.supplierService.addSupplyArea(request.user!.id, supplierId, dto)
+  }
+
+  @Delete(':supplierId/supply-areas/:supplyAreaId')
+  @UseGuards(SessionGuard)
+  deleteSupplyArea(
+    @Param('supplierId', new ParseUUIDPipe()) supplierId: string,
+    @Param('supplyAreaId', new ParseUUIDPipe()) supplyAreaId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.supplierService.deleteSupplyArea(request.user!.id, supplierId, supplyAreaId)
   }
 
   @Post(':supplierId/types')

@@ -55,6 +55,19 @@ enum AdministrativeLocationType {
   LOCALITY
 }
 
+enum OfferOrigin {
+  NATIONAL
+  IMPORTED
+  MIXED
+  UNKNOWN
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  UNAVAILABLE
+  UNKNOWN
+}
+
 model User {
   id                      String               @id @default(uuid()) @db.Uuid
   email                   String               @unique @db.VarChar(320)
@@ -71,6 +84,8 @@ model User {
   reviewedProductRequests ProductRequest[]     @relation("ProductRequestReviewer")
   supplierChangeRequests  SupplierChangeRequest[] @relation("SupplierChangeRequestRequester")
   reviewedSupplierChanges  SupplierChangeRequest[] @relation("SupplierChangeRequestReviewer")
+  availabilityChanges     SupplierProductAvailabilityHistory[] @relation("AvailabilityHistoryActor")
+  verifiedOffers          SupplierProduct[]                    @relation("OfferOriginVerifier")
 
   @@map("users")
 }
@@ -142,6 +157,7 @@ model Supplier {
   types       SupplierTypeAssignment[]
   contacts    SupplierContact[]
   changeRequests SupplierChangeRequest[] @relation("SupplierChangeRequests")
+  offers      SupplierProduct[]
 
   @@index([status, displayName])
   @@map("suppliers")
@@ -198,28 +214,30 @@ model Category {
 }
 
 model UnitOfMeasure {
-  id        String    @id @default(uuid()) @db.Uuid
-  name      String    @unique @db.VarChar(80)
-  symbol    String    @unique @db.VarChar(20)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  products  Product[]
+  id              String                    @id @default(uuid()) @db.Uuid
+  name            String                    @unique @db.VarChar(80)
+  symbol          String                    @unique @db.VarChar(20)
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  products        Product[]
+  offerCapacities SupplierProductCapacity[]
 
   @@map("units_of_measure")
 }
 
 model Product {
-  id          String         @id @default(uuid()) @db.Uuid
-  categoryId  String         @map("category_id") @db.Uuid
-  unitId      String?        @map("unit_id") @db.Uuid
-  name        String         @db.VarChar(160)
-  slug        String         @unique @db.VarChar(180)
-  description String?        @db.VarChar(500)
-  isActive    Boolean        @default(true) @map("is_active")
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-  category    Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  unit        UnitOfMeasure? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  id          String            @id @default(uuid()) @db.Uuid
+  categoryId  String            @map("category_id") @db.Uuid
+  unitId      String?           @map("unit_id") @db.Uuid
+  name        String            @db.VarChar(160)
+  slug        String            @unique @db.VarChar(180)
+  description String?           @db.VarChar(500)
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  category    Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  unit        UnitOfMeasure?    @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  offers      SupplierProduct[]
 
   @@index([categoryId, isActive])
   @@map("products")
@@ -267,13 +285,15 @@ model SupplierLocation {
   name       String                 @db.VarChar(160)
   address    String?                @db.VarChar(300)
   isPrimary  Boolean                @default(false) @map("is_primary")
+  isPublic   Boolean                @default(false) @map("is_public")
   createdAt  DateTime               @default(now()) @map("created_at")
   updatedAt  DateTime               @updatedAt @map("updated_at")
   supplier   Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   location   AdministrativeLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
 
   @@unique([supplierId, name])
-  @@index([locationId])
+  @@index([locationId, isPublic])
+  @@index([supplierId, isPublic])
   @@map("supplier_locations")
 }
 
@@ -344,4 +364,104 @@ model SupplierChangeRequest {
 
   @@index([supplierId, status, createdAt])
   @@map("supplier_change_requests")
+}
+
+model SalesModality {
+  id          String                    @id @default(uuid()) @db.Uuid
+  name        String                    @unique @db.VarChar(120)
+  slug        String                    @unique @db.VarChar(140)
+  description String?                   @db.VarChar(300)
+  isActive    Boolean                   @default(true) @map("is_active")
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  updatedAt   DateTime                  @updatedAt @map("updated_at")
+  offers      SupplierProductModality[]
+
+  @@map("sales_modalities")
+}
+
+model SupplierProduct {
+  id                  String                               @id @default(uuid()) @db.Uuid
+  supplierId          String                               @map("supplier_id") @db.Uuid
+  productId           String                               @map("product_id") @db.Uuid
+  declaredOrigin      OfferOrigin                          @map("declared_origin")
+  verifiedOrigin      OfferOrigin?                         @map("verified_origin")
+  verifiedOriginById  String?                              @map("verified_origin_by_id") @db.Uuid
+  verifiedOriginAt    DateTime?                            @map("verified_origin_at")
+  availabilityStatus  AvailabilityStatus                   @default(UNKNOWN) @map("availability_status")
+  notes               String?                              @db.VarChar(500)
+  archivedAt          DateTime?                            @map("archived_at")
+  createdAt           DateTime                             @default(now()) @map("created_at")
+  updatedAt           DateTime                             @updatedAt @map("updated_at")
+  supplier            Supplier                             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product             Product                              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  verifiedOriginBy    User?                                @relation("OfferOriginVerifier", fields: [verifiedOriginById], references: [id], onDelete: SetNull)
+  prices              SupplierProductPrice[]
+  capacities          SupplierProductCapacity[]
+  availabilityHistory SupplierProductAvailabilityHistory[]
+  modalities          SupplierProductModality[]
+
+  @@unique([supplierId, productId])
+  @@index([productId, availabilityStatus, archivedAt])
+  @@index([declaredOrigin, availabilityStatus, archivedAt])
+  @@index([supplierId, archivedAt])
+  @@index([updatedAt])
+  @@map("supplier_products")
+}
+
+model SupplierProductAvailabilityHistory {
+  id                String             @id @default(uuid()) @db.Uuid
+  supplierProductId String             @map("supplier_product_id") @db.Uuid
+  status            AvailabilityStatus
+  effectiveFrom     DateTime           @default(now()) @map("effective_from")
+  effectiveTo       DateTime?          @map("effective_to")
+  changedByUserId   String?            @map("changed_by_user_id") @db.Uuid
+  reason            String?            @db.VarChar(300)
+  createdAt         DateTime           @default(now()) @map("created_at")
+  supplierProduct   SupplierProduct    @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  changedBy         User?              @relation("AvailabilityHistoryActor", fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([supplierProductId, effectiveFrom(sort: Desc)])
+  @@map("supplier_product_availability_history")
+}
+
+model SupplierProductPrice {
+  id                String          @id @default(uuid()) @db.Uuid
+  supplierProductId String          @map("supplier_product_id") @db.Uuid
+  amount            Decimal         @db.Decimal(14, 2)
+  currency          String          @db.VarChar(3)
+  isPublic          Boolean         @default(false) @map("is_public")
+  validFrom         DateTime        @default(now()) @map("valid_from")
+  validTo           DateTime?       @map("valid_to")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  supplierProduct   SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+
+  @@index([supplierProductId, isPublic, validFrom(sort: Desc)])
+  @@map("supplier_product_prices")
+}
+
+model SupplierProductCapacity {
+  id                String          @id @default(uuid()) @db.Uuid
+  supplierProductId String          @map("supplier_product_id") @db.Uuid
+  quantity          Decimal         @db.Decimal(14, 3)
+  unitId            String          @map("unit_id") @db.Uuid
+  notes             String?         @db.VarChar(300)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  supplierProduct   SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  unit              UnitOfMeasure   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([supplierProductId])
+  @@map("supplier_product_capacities")
+}
+
+model SupplierProductModality {
+  supplierProductId String          @map("supplier_product_id") @db.Uuid
+  modalityId        String          @map("modality_id") @db.Uuid
+  supplierProduct   SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Cascade)
+  modality          SalesModality   @relation(fields: [modalityId], references: [id], onDelete: Restrict)
+
+  @@id([supplierProductId, modalityId])
+  @@index([modalityId, supplierProductId])
+  @@map("supplier_product_modalities")
 }

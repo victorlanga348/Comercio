@@ -15,6 +15,8 @@ describe('CatalogService', () => {
       findMany: jest.fn(),
     },
     administrativeLocation: { findMany: jest.fn(), create: jest.fn() },
+    unitOfMeasure: { findMany: jest.fn(), create: jest.fn() },
+    salesModality: { findMany: jest.fn(), create: jest.fn() },
     auditLog: { create: jest.fn() },
     $transaction: jest.fn(),
   }
@@ -103,5 +105,41 @@ describe('CatalogService', () => {
         slug: 'milho',
       }),
     ).rejects.toBeInstanceOf(BadRequestException)
+  })
+
+  it('lists units and sales modalities publicly and restricts creation to administrators with audit and conflict handling', async () => {
+    prisma.unitOfMeasure.findMany.mockResolvedValue([])
+    prisma.salesModality.findMany.mockResolvedValue([])
+    const service = new CatalogService(prisma as never)
+
+    await expect(service.listUnits()).resolves.toEqual([])
+    await expect(service.listSalesModalities()).resolves.toEqual([])
+    expect(prisma.userRole.findFirst).not.toHaveBeenCalled()
+
+    prisma.userRole.findFirst.mockResolvedValueOnce(null)
+    await expect(
+      service.createUnit('user-1', { name: 'Quilograma', symbol: 'kg' }),
+    ).rejects.toBeInstanceOf(ForbiddenException)
+
+    prisma.userRole.findFirst.mockResolvedValue({ role: { code: 'ADMIN' } })
+    prisma.unitOfMeasure.create.mockResolvedValue({ id: 'unit-1', name: 'Quilograma', symbol: 'kg' })
+    await expect(
+      service.createUnit('admin-1', { name: 'Quilograma', symbol: 'kg' }),
+    ).resolves.toMatchObject({ symbol: 'kg' })
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: 'CATALOG_UNIT_CREATED', entityType: 'UNIT_OF_MEASURE' }),
+      }),
+    )
+
+    prisma.salesModality.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.12.0',
+      }),
+    )
+    await expect(
+      service.createSalesModality('admin-1', { name: 'Grosso', slug: 'grosso' }),
+    ).rejects.toBeInstanceOf(ConflictException)
   })
 })

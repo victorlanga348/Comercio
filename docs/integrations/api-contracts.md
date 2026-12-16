@@ -1,5 +1,51 @@
 # Contratos de API
 
-Estado: PROPOSED; especificação detalhada: PENDING. Origem: arquitectura REST/JSON e RF01–RF20.
+Estado: IMPLEMENTED_PARTIAL (S1–S4 implementadas no prefixo `/api`; S5–S7 pendentes).  
+Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S4.
 
-Devo definir contratos para pesquisa/perfis públicos, autenticação, gestão de fornecedores, catálogo, verificação, denúncias, administração, notificações e manutenção. O Word ainda não aprovou endpoints, payloads, erros, paginação ou versionamento.
+## Convenções gerais
+
+- Prefixo global: `/api`.
+- Autenticação: cookie `HttpOnly` (`directorio_session`, `SameSite=Lax`, `Secure` em produção).
+- Mutações autenticadas exigem `Origin`/`Referer` autorizado (`CsrfOriginGuard`) e validação estrita de DTO (`whitelist: true`, `forbidNonWhitelisted: true`).
+- Erros de contrato padrão: `400` (validação/estado inválido), `401` (sessão ausente/inválida), `403` (sem permissão ou CSRF), `404` (não encontrado ou recurso privado oculto), `409` (conflito de unicidade/estado).
+
+## Endpoints S1–S3 (implementados)
+
+- Autenticação: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
+- Saúde: `GET /api/health`.
+- Catálogo e geografia: `GET/POST /api/catalog/categories`, `GET/POST /api/catalog/products`, `GET/POST /api/catalog/locations`, `GET/POST/PATCH /api/catalog/product-requests`.
+- Fornecedores e membros: `GET /api/suppliers/types`, `POST /api/suppliers/types`, `GET /api/suppliers/:supplierId` (público apenas quando `APPROVED`, allowlist de contactos e localizações públicas), `POST /api/suppliers`, `GET /api/suppliers/:supplierId/manage`, `PATCH /api/suppliers/:supplierId`, CRUD `contacts`, `types`, `members`, `submit`, `approve`, `reject`, `suspend`, `reactivate`, `change-requests`.
+
+## Endpoints S4 (implementados)
+
+### Catálogo e referências (`S4-T002`)
+
+- `GET /api/catalog/units` — lista pública de unidades de medida.
+- `POST /api/catalog/units` — criação administrativa (`name`, `symbol`).
+- `GET /api/catalog/sales-modalities` — lista pública de modalidades de venda activas.
+- `POST /api/catalog/sales-modalities` — criação administrativa (`name`, `slug`, `description?`).
+
+### Instalações e áreas de fornecimento (`S4-T002`)
+
+- `POST /api/suppliers/:supplierId/locations` — adiciona instalação (`locationId`, `name`, `address?`, `isPrimary?`, `isPublic?` com padrão `false`).
+- `PATCH /api/suppliers/:supplierId/locations/:supplierLocationId` — actualiza instalação (inclui visibilidade pública `isPublic`).
+- `DELETE /api/suppliers/:supplierId/locations/:supplierLocationId` — remove instalação.
+- `POST /api/suppliers/:supplierId/supply-areas` — associa área administrativa de fornecimento (`locationId`, `notes?`).
+- `DELETE /api/suppliers/:supplierId/supply-areas/:supplyAreaId` — remove área de fornecimento.
+
+### Ofertas (`S4-T003` / `S4-T004`)
+
+- `POST /api/suppliers/:supplierId/offers` — cria oferta (`productId`, `declaredOrigin`, `availabilityStatus?`, `notes?`, `price? { amount, currency, isPublic? }`, `capacity? { quantity, unitId, notes? }`, `modalityIds?`). Regista histórico inicial de disponibilidade.
+- `GET /api/suppliers/:supplierId/offers` e `GET /api/suppliers/:supplierId/offers/:offerId` — gestão isolada ao fornecedor/admin.
+- `PATCH /api/suppliers/:supplierId/offers/:offerId` — actualiza oferta ou arquiva/desarquiva (`archived`). Alteração de `declaredOrigin` limpa `verifiedOrigin`.
+- `POST /api/suppliers/:supplierId/offers/:offerId/availability` — actualiza disponibilidade (`status`, `reason?`), usando bloqueio `FOR UPDATE` + índice único parcial para fechar o registo anterior (`effectiveTo`) e abrir novo registo histórico de forma atómica e segura sob concorrência.
+- `PATCH /api/offers/:offerId/origin-verification` — atribuição administrativa de `verifiedOrigin` (`ADMIN`).
+- `GET /api/public/offers/:offerId` — leitura pública sem conta; devolve `404` se o fornecedor não estiver `APPROVED`, se o produto estiver inactivo ou se a oferta estiver arquivada; expõe apenas contactos/localizações com `isPublic = true`, preço apenas se `isPublic = true`, `declaredOrigin`, `verifiedOrigin`, `originStatus` (`DECLARED` | `VERIFIED`) e histórico sanitizado de disponibilidade (`status`, `effectiveFrom`, `effectiveTo`), omitindo `notes` internas, `reason` e `changedByUserId`.
+
+### Pesquisa pública sem conta (`S4-T005`)
+
+- `GET /api/public/search` — consulta sem autenticação.
+  - Filtros combináveis: `q`, `supplierId`, `productId`, `categoryId` (expande subcategorias activas), `locationId` (expande hierarquia administrativa e considera apenas `supplier_locations.is_public = true`), `supplyAreaLocationId` (expande hierarquia sobre `supplier_supply_areas`), `origin` (`NATIONAL` | `IMPORTED` | `MIXED` | `UNKNOWN` sobre `COALESCE(verifiedOrigin, declaredOrigin)`), `availability` (`AVAILABLE` | `UNAVAILABLE` | `UNKNOWN`).
+  - Paginação e ordenação: `page` (padrão `1`), `pageSize` (`1..50`, padrão `20`), `sort` (`relevance` | `updatedAt`).
+  - Resposta: `{ items, total, page, pageSize, hasNext, rankingPolicy }`, onde `rankingPolicy` é `national-priority-v1` (em `relevance`, prioriza compatibilidade textual + `NATIONAL` verificada > `NATIONAL` declarada > `MIXED` > `IMPORTED` > `UNKNOWN` + disponibilidade, sem ocultar ofertas importadas compatíveis) ou `updated-at-desc-v1`.

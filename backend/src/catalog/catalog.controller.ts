@@ -5,6 +5,8 @@ import { CreateCategoryDto } from './dto/create-category.dto'
 import { CreateLocationDto } from './dto/create-location.dto'
 import { CreateProductRequestDto } from './dto/create-product-request.dto'
 import { CreateProductDto } from './dto/create-product.dto'
+import { CreateSalesModalityDto } from './dto/create-sales-modality.dto'
+import { CreateUnitDto } from './dto/create-unit.dto'
 import { ReviewProductRequestDto } from './dto/review-product-request.dto'
 
 @Controller('catalog')
@@ -24,6 +26,16 @@ export class CatalogController {
   @Get('locations')
   listLocations() {
     return this.catalogService.listLocations()
+  }
+
+  @Get('units')
+  listUnits() {
+    return this.catalogService.listUnits()
+  }
+
+  @Get('sales-modalities')
+  listSalesModalities() {
+    return this.catalogService.listSalesModalities()
   }
 
   @Post('categories')
@@ -64,5 +76,20 @@ export class CatalogController {
   @UseGuards(SessionGuard)
   createLocation(@Body() dto: CreateLocationDto, @Req() request: AuthenticatedRequest) {
     return this.catalogService.createLocation(request.user!.id, dto)
+  }
+
+  @Post('units')
+  @UseGuards(SessionGuard)
+  createUnit(@Body() dto: CreateUnitDto, @Req() request: AuthenticatedRequest) {
+    return this.catalogService.createUnit(request.user!.id, dto)
+  }
+
+  @Post('sales-modalities')
+  @UseGuards(SessionGuard)
+  createSalesModality(
+    @Body() dto: CreateSalesModalityDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.catalogService.createSalesModality(request.user!.id, dto)
   }
 }

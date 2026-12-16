@@ -7,12 +7,15 @@ import {
 } from '@nestjs/common'
 import { Prisma, SupplierStatus } from '@prisma/client'
 import { hasAdminRole } from '../common/authorization'
-import { isPrismaKnownError } from '../common/prisma-errors'
+import { isPrismaKnownError, mapPrismaConstraintError } from '../common/prisma-errors'
 import { PrismaService } from '../prisma/prisma.service'
 import { CreateContactDto } from './dto/create-contact.dto'
+import { CreateSupplierLocationDto } from './dto/create-location.dto'
 import { CreateSupplierDto } from './dto/create-supplier.dto'
+import { CreateSupplyAreaDto } from './dto/create-supply-area.dto'
 import { UpdateSupplierDto } from './dto/update-supplier.dto'
 import { UpdateContactDto } from './dto/update-contact.dto'
+import { UpdateSupplierLocationDto } from './dto/update-location.dto'
 import { SupplierTypeDto } from './dto/supplier-type.dto'
 import { ReviewChangeDto } from './dto/review-change.dto'
 
@@ -45,8 +48,15 @@ export class SupplierService {
         status: true,
         contacts: { where: { isPublic: true }, select: { id: true, label: true, value: true } },
         locations: {
+          where: { isPublic: true },
           select: {
             id: true, name: true, address: true, isPrimary: true,
+            location: { select: { id: true, name: true, code: true, type: true } },
+          },
+        },
+        supplyAreas: {
+          select: {
+            id: true,
             location: { select: { id: true, name: true, code: true, type: true } },
           },
         },
@@ -81,7 +91,12 @@ export class SupplierService {
     await this.assertCanManage(actorUserId, supplierId)
     const supplier = await this.prisma.supplier.findUnique({
       where: { id: supplierId },
-      include: { contacts: true, locations: { include: { location: true } }, types: true },
+      include: {
+        contacts: true,
+        locations: { include: { location: true } },
+        supplyAreas: { include: { location: true } },
+        types: true,
+      },
     })
     if (!supplier) throw new NotFoundException('Fornecedor não encontrado.')
     return supplier
@@ -162,6 +177,160 @@ export class SupplierService {
       await this.claimMutableContactOrTypeSupplier(tx, supplierId)
       await tx.supplierContact.delete({ where: { id: contactId } })
       await this.audit(tx, actorUserId, 'SUPPLIER_CONTACT_DELETED', 'SUPPLIER_CONTACT', contactId, {}, contact)
+      return { deleted: true }
+    })
+  }
+
+  async addLocation(actorUserId: string, supplierId: string, input: CreateSupplierLocationDto) {
+    await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
+    await this.assertActiveLocation(input.locationId)
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      let created
+      try {
+        created = await tx.supplierLocation.create({
+          data: {
+            supplierId,
+            locationId: input.locationId,
+            name: input.name.trim(),
+            ...(input.address !== undefined ? { address: input.address.trim() } : {}),
+            isPrimary: input.isPrimary ?? false,
+            isPublic: input.isPublic ?? false,
+          },
+          include: { location: true },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma instalação com este nome neste fornecedor.',
+          foreignKey: 'Localidade administrativa inválida.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'SUPPLIER_LOCATION_ADDED', 'SUPPLIER_LOCATION', created.id, input)
+      return created
+    })
+  }
+
+  async updateLocation(
+    actorUserId: string,
+    supplierId: string,
+    supplierLocationId: string,
+    input: UpdateSupplierLocationDto,
+  ) {
+    await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
+    const existing = await this.prisma.supplierLocation.findFirst({
+      where: { id: supplierLocationId, supplierId },
+    })
+    if (!existing) throw new NotFoundException('Instalação não encontrada.')
+    if (input.locationId !== undefined) {
+      await this.assertActiveLocation(input.locationId)
+    }
+    const data = {
+      ...(input.locationId !== undefined ? { locationId: input.locationId } : {}),
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.address !== undefined ? { address: input.address.trim() } : {}),
+      ...(input.isPrimary !== undefined ? { isPrimary: input.isPrimary } : {}),
+      ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
+    }
+    if (Object.keys(data).length === 0) throw new BadRequestException('Indique pelo menos uma alteração.')
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      let updated
+      try {
+        updated = await tx.supplierLocation.update({
+          where: { id: supplierLocationId },
+          data,
+          include: { location: true },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma instalação com este nome neste fornecedor.',
+          foreignKey: 'Localidade administrativa inválida.',
+        })
+      }
+      await this.audit(
+        tx,
+        actorUserId,
+        'SUPPLIER_LOCATION_UPDATED',
+        'SUPPLIER_LOCATION',
+        supplierLocationId,
+        data,
+        existing,
+      )
+      return updated
+    })
+  }
+
+  async deleteLocation(actorUserId: string, supplierId: string, supplierLocationId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
+    const existing = await this.prisma.supplierLocation.findFirst({
+      where: { id: supplierLocationId, supplierId },
+    })
+    if (!existing) throw new NotFoundException('Instalação não encontrada.')
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      await tx.supplierLocation.delete({ where: { id: supplierLocationId } })
+      await this.audit(
+        tx,
+        actorUserId,
+        'SUPPLIER_LOCATION_DELETED',
+        'SUPPLIER_LOCATION',
+        supplierLocationId,
+        {},
+        existing,
+      )
+      return { deleted: true }
+    })
+  }
+
+  async addSupplyArea(actorUserId: string, supplierId: string, input: CreateSupplyAreaDto) {
+    await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
+    await this.assertActiveLocation(input.locationId)
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      let area
+      try {
+        area = await tx.supplierSupplyArea.create({
+          data: {
+            supplierId,
+            locationId: input.locationId,
+            ...(input.notes !== undefined ? { notes: input.notes.trim() } : {}),
+          },
+          include: { location: true },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Esta área de fornecimento já está associada ao fornecedor.',
+          foreignKey: 'Localidade administrativa inválida.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'SUPPLIER_SUPPLY_AREA_ADDED', 'SUPPLIER_SUPPLY_AREA', area.id, input)
+      return area
+    })
+  }
+
+  async deleteSupplyArea(actorUserId: string, supplierId: string, supplyAreaId: string) {
+    await this.assertCanManage(actorUserId, supplierId)
+    await this.assertSupplierAllowsContactOrTypeMutation(supplierId)
+    const existing = await this.prisma.supplierSupplyArea.findFirst({
+      where: { id: supplyAreaId, supplierId },
+    })
+    if (!existing) throw new NotFoundException('Área de fornecimento não encontrada.')
+    return this.prisma.$transaction(async (tx) => {
+      await this.claimMutableContactOrTypeSupplier(tx, supplierId)
+      await tx.supplierSupplyArea.delete({ where: { id: supplyAreaId } })
+      await this.audit(
+        tx,
+        actorUserId,
+        'SUPPLIER_SUPPLY_AREA_DELETED',
+        'SUPPLIER_SUPPLY_AREA',
+        supplyAreaId,
+        {},
+        existing,
+      )
       return { deleted: true }
     })
   }
@@ -320,6 +489,14 @@ export class SupplierService {
     if (claimed.count !== 1) {
       throw new BadRequestException('O fornecedor mudou de estado durante a operação.')
     }
+  }
+
+  private async assertActiveLocation(locationId: string) {
+    const location = await this.prisma.administrativeLocation.findFirst({
+      where: { id: locationId, isActive: true },
+      select: { id: true },
+    })
+    if (!location) throw new BadRequestException('Localidade administrativa inválida ou inactiva.')
   }
 
   private async isAdministrator(actorUserId: string) {

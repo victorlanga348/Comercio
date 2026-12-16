@@ -13,6 +13,8 @@ import { CreateCategoryDto } from './dto/create-category.dto'
 import { CreateLocationDto } from './dto/create-location.dto'
 import { CreateProductRequestDto } from './dto/create-product-request.dto'
 import { CreateProductDto } from './dto/create-product.dto'
+import { CreateSalesModalityDto } from './dto/create-sales-modality.dto'
+import { CreateUnitDto } from './dto/create-unit.dto'
 import { ReviewProductRequestDto } from './dto/review-product-request.dto'
 
 @Injectable()
@@ -39,6 +41,66 @@ export class CatalogService {
     return this.prisma.administrativeLocation.findMany({
       where: { isActive: true },
       orderBy: [{ type: 'asc' }, { name: 'asc' }],
+    })
+  }
+
+  listUnits() {
+    return this.prisma.unitOfMeasure.findMany({
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  listSalesModalities() {
+    return this.prisma.salesModality.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+    })
+  }
+
+  async createUnit(actorUserId: string, input: CreateUnitDto) {
+    await this.assertAdministrator(actorUserId)
+    return this.prisma.$transaction(async (tx) => {
+      let unit
+      try {
+        unit = await tx.unitOfMeasure.create({
+          data: { name: input.name.trim(), symbol: input.symbol.trim() },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma unidade de medida com este nome ou símbolo.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'CATALOG_UNIT_CREATED', 'UNIT_OF_MEASURE', unit.id, input)
+      return unit
+    })
+  }
+
+  async createSalesModality(actorUserId: string, input: CreateSalesModalityDto) {
+    await this.assertAdministrator(actorUserId)
+    return this.prisma.$transaction(async (tx) => {
+      let modality
+      try {
+        modality = await tx.salesModality.create({
+          data: {
+            name: input.name.trim(),
+            slug: input.slug.trim(),
+            ...(input.description !== undefined ? { description: input.description.trim() } : {}),
+          },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma modalidade de venda com este nome ou slug.',
+        })
+      }
+      await this.audit(
+        tx,
+        actorUserId,
+        'CATALOG_SALES_MODALITY_CREATED',
+        'SALES_MODALITY',
+        modality.id,
+        input,
+      )
+      return modality
     })
   }
 

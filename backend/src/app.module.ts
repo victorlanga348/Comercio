@@ -5,7 +5,9 @@ import { AuthModule } from './auth/auth.module'
 import { CsrfOriginGuard } from './auth/csrf-origin.guard'
 import { CatalogModule } from './catalog/catalog.module'
 import { HealthModule } from './health/health.module'
+import { OffersModule } from './offers/offers.module'
 import { PrismaModule } from './prisma/prisma.module'
+import { SearchModule } from './search/search.module'
 import { SupplierMembershipModule } from './suppliers/supplier-membership.module'
 
 @Module({
@@ -15,6 +17,8 @@ import { SupplierMembershipModule } from './suppliers/supplier-membership.module
     AuthModule,
     CatalogModule,
     SupplierMembershipModule,
+    OffersModule,
+    SearchModule,
     HealthModule,
   ],
   providers: [
