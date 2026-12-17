@@ -18,6 +18,7 @@ describe('SessionGuard', () => {
         email: 'person@example.com',
         fullName: 'Person Example',
         status: 'ACTIVE',
+        roles: [{ role: { code: 'MODERATOR' } }],
       },
     })
     const request: { headers?: { cookie?: string }; user?: object; sessionToken?: string } = {
@@ -31,6 +32,7 @@ describe('SessionGuard', () => {
       email: 'person@example.com',
       fullName: 'Person Example',
       status: 'ACTIVE',
+      roles: ['MODERATOR'],
     })
     expect(request.sessionToken).toBe('session-token')
   })

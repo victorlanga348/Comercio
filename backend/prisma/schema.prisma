@@ -208,6 +208,7 @@ model User {
   reportResponses              ReportResponse[]                     @relation("ReportResponseAuthor")
   moderationActions            ModerationAction[]                   @relation("ModerationActionActor")
   notifications                Notification[]                       @relation("NotificationRecipient")
+  maintenanceUpdates           MaintenanceSetting[]                 @relation("MaintenanceSettingUpdater")
 
   @@map("users")
 }
@@ -824,4 +825,17 @@ model Notification {
   @@index([recipientUserId, isRead, createdAt(sort: Desc)])
   @@index([recipientUserId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+model MaintenanceSetting {
+  id             String    @id @db.VarChar(40)
+  enabled        Boolean   @default(false)
+  message        String?   @db.VarChar(500)
+  estimatedEndAt DateTime? @map("estimated_end_at")
+  updatedById    String?   @map("updated_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  updatedBy      User?     @relation("MaintenanceSettingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("maintenance_settings")
 }

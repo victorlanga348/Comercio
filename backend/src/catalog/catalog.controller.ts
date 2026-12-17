@@ -8,6 +8,8 @@ import { CreateProductDto } from './dto/create-product.dto'
 import { CreateSalesModalityDto } from './dto/create-sales-modality.dto'
 import { CreateUnitDto } from './dto/create-unit.dto'
 import { ReviewProductRequestDto } from './dto/review-product-request.dto'
+import { UpdateCategoryDto } from './dto/update-category.dto'
+import { UpdateProductDto } from './dto/update-product.dto'
 
 @Controller('catalog')
 export class CatalogController {
@@ -48,6 +50,26 @@ export class CatalogController {
   @UseGuards(SessionGuard)
   createProduct(@Body() dto: CreateProductDto, @Req() request: AuthenticatedRequest) {
     return this.catalogService.createProduct(request.user!.id, dto)
+  }
+
+  @Patch('categories/:categoryId')
+  @UseGuards(SessionGuard)
+  updateCategory(
+    @Param('categoryId', new ParseUUIDPipe()) categoryId: string,
+    @Body() dto: UpdateCategoryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.catalogService.updateCategory(request.user!.id, categoryId, dto)
+  }
+
+  @Patch('products/:productId')
+  @UseGuards(SessionGuard)
+  updateProduct(
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+    @Body() dto: UpdateProductDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.catalogService.updateProduct(request.user!.id, productId, dto)
   }
 
   @Post('product-requests')

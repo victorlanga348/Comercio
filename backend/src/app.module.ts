@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { APP_GUARD } from '@nestjs/core'
+import { AdminModule } from './admin/admin.module'
+import { MaintenanceGuard } from './admin/maintenance.guard'
 import { AuthModule } from './auth/auth.module'
 import { CsrfOriginGuard } from './auth/csrf-origin.guard'
 import { CatalogModule } from './catalog/catalog.module'
@@ -25,12 +27,17 @@ import { VerificationModule } from './verification/verification.module'
     StorageModule,
     VerificationModule,
     ModerationModule,
+    AdminModule,
     HealthModule,
   ],
   providers: [
     {
       provide: APP_GUARD,
       useClass: CsrfOriginGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: MaintenanceGuard,
     },
   ],
 })

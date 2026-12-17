@@ -20,8 +20,9 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 | S4-T001–S4-T007 | Sprint 4 | Ofertas, origem declarada/verificada, disponibilidade com histórico, CRUD de unidades/modalidades/instalações/áreas e pesquisa pública paginada. | S3-T006 | DONE — proprietário validou em 2026-12-16 |
 | S5-T001–S5-T008 | Sprint 5 | Verificação documental privada, casos, checks/decisões, reabertura crítica e projecção pública com aviso. | S4-T001–S4-T007 | DONE — proprietário validou em 2026-12-16 |
 | S6-T001–S6-T010 | Sprint 6 | Denúncias autenticadas, evidências privadas, investigação, respostas, moderação, suspensão/reactivação, controlo de abuso e notificações internas. | S5-T001–S5-T008 | DONE — proprietário validou em 2026-12-17 |
+| S7-T001–S7-T010 | Sprint 7 | Enablers backend (`auth/me`, `suppliers/mine`, `admin/*`, manutenção `503`), frontend público, área do fornecedor, painel admin/moderação, notificações, Skeleton Screens e testes Vitest/RTL. | S6-T001–S6-T010 | DONE — proprietário validou em 2026-12-17 |
 | TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | DONE — S2/S3/S4 validadas pelo proprietário em 2026-12-16 |
-| TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
+| TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | DONE — interface pública, fornecedor e administração validadas em 2026-12-17 |
 | TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | DONE — verificação S5 e denúncias/moderação S6 validadas em 2026-12-17 |
 | TASK-007 | Operação | Object storage público/privado, ambientes e pipeline. | TASK-002 | BACKLOG |
 | TASK-008 | Qualidade | Testes funcional, integração, segurança (inclui timing oracle no login, rate limit distribuído e auditoria formal), integridade e recuperação. | TASK-004–007 | BACKLOG |

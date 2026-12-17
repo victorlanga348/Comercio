@@ -1,14 +1,14 @@
 # Contratos de API
 
-Estado: IMPLEMENTED_PARTIAL (S1–S6 implementadas no prefixo `/api`; S7 pendente).  
-Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S6.
+Estado: IMPLEMENTED_PARTIAL (S1–S7 implementadas no prefixo `/api`; auditoria global em S8).  
+Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S7.
 
 ## Convenções gerais
 
 - Prefixo global: `/api`.
 - Autenticação: cookie `HttpOnly` (`directorio_session`, `SameSite=Lax`, `Secure` em produção).
 - Mutações autenticadas exigem `Origin`/`Referer` autorizado (`CsrfOriginGuard`) e validação estrita de DTO (`whitelist: true`, `forbidNonWhitelisted: true`).
-- `401` (sessão ausente/inválida), `403` (sem permissão ou CSRF), `404` (não encontrado ou recurso privado oculto), `409` (conflito de unicidade/estado/duplicação/cooldown), `429` (limite de frequência excedido).
+- `401` (sessão ausente/inválida), `403` (sem permissão ou CSRF), `404` (não encontrado ou recurso privado oculto), `409` (conflito de unicidade/estado/duplicação/cooldown), `429` (limite de frequência excedido), `503` (modo de manutenção activo com `code: "MAINTENANCE_MODE"` e `estimatedEndAt?`).
 
 ## Endpoints S1–S3 (implementados)
 
@@ -71,3 +71,14 @@ Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S6.
 - `GET /api/moderation/reports`, `GET /api/moderation/reports/:reportId`, `POST /api/moderation/reports/:reportId/triage`, `POST /api/moderation/reports/:reportId/investigation`, `POST /api/moderation/reports/:reportId/request-response`, `POST /api/moderation/reports/:reportId/decide`, `POST /api/moderation/reports/:reportId/close`, `GET /api/moderation/reports/:reportId/evidence/:evidenceId/download` — gestão transaccional (`MODERATOR`/`ADMIN`) com bloqueio `FOR UPDATE`, histórico imutável (`ModerationAction` + `AuditLog`) e impacto documental opcional (`NONE` | `SUSPEND_VERIFICATION` | `REOPEN_VERIFICATION`).
 - `POST /api/moderation/suppliers/:supplierId/suspend` (`MODERATOR`/`ADMIN`) e `POST /api/moderation/suppliers/:supplierId/reactivate` (apenas `ADMIN`) — suspensão/reactivação operacional sem apagar dados.
 - `GET /api/notifications` e `POST /api/notifications/:notificationId/read` — consulta e marcação de leitura isoladas por `recipientUserId`.
+
+## Endpoints S7 (implementados)
+
+- `GET /api/auth/me` e `POST /api/auth/login` — passam a incluir `user.roles` para composição da interface (autorização real permanece no servidor).
+- `GET /api/suppliers/mine` — lista os fornecedores onde o utilizador autenticado possui associação `ACTIVE` (`membershipRole`, `verificationStatus`).
+- `PATCH /api/catalog/categories/:categoryId` e `PATCH /api/catalog/products/:productId` — edição e activação/desactivação administrativa (`ADMIN`) com auditoria.
+- `GET /api/system/maintenance` — consulta pública sem sessão (`enabled`, `message`, `estimatedEndAt`, `updatedAt`).
+- `PATCH /api/admin/maintenance` (`ADMIN`) — activa/desactiva o modo de manutenção global (bypass exclusivo de `ADMIN` aplicado pelo `MaintenanceGuard` com `503 MAINTENANCE_MODE` aos restantes utilizadores).
+- `GET /api/admin/suppliers` (`ADMIN`/`MODERATOR`) — listagem paginada por estado/pesquisa sem expor dados privados.
+- `GET /api/admin/catalog/categories` e `GET /api/admin/catalog/products` (`ADMIN`) — listagens completas (activos e inactivos).
+- `GET /api/admin/users`, `PATCH /api/admin/users/:userId/status`, `POST /api/admin/users/:userId/roles`, `DELETE /api/admin/users/:userId/roles/:roleCode`, `POST /api/admin/users/:userId/revoke-sessions` (`ADMIN`) — gestão administrativa de contas/papéis sem devolver `passwordHash` e com bloqueio de auto-suspensão ou auto-remoção de `ADMIN`.

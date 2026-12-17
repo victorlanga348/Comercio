@@ -44,6 +44,12 @@ export class SupplierController {
     return this.supplierService.reviewChange(request.user!.id, requestId, dto)
   }
 
+  @Get('mine')
+  @UseGuards(SessionGuard)
+  listMine(@Req() request: AuthenticatedRequest) {
+    return this.supplierService.listMine(request.user!.id)
+  }
+
   @Get(':supplierId')
   async publicProfile(@Param('supplierId', new ParseUUIDPipe()) supplierId: string) {
     const profile = await this.supplierService.publicProfile(supplierId)

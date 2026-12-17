@@ -44,6 +44,39 @@ export class SupplierService {
     })
   }
 
+  async listMine(actorUserId: string) {
+    const memberships = await this.prisma.supplierMembership.findMany({
+      where: {
+        userId: actorUserId,
+        status: 'ACTIVE',
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        supplier: {
+          include: {
+            verificationCases: {
+              where: { isActive: true },
+              take: 1,
+              select: { status: true, resolvedAt: true },
+            },
+          },
+        },
+      },
+    })
+
+    return memberships.map((membership) => ({
+      id: membership.supplier.id,
+      displayName: membership.supplier.displayName,
+      legalName: membership.supplier.legalName,
+      status: membership.supplier.status,
+      membershipRole: membership.role,
+      membershipStatus: membership.status,
+      verificationStatus: membership.supplier.verificationCases[0]?.status ?? 'REGISTERED',
+      createdAt: membership.supplier.createdAt,
+      updatedAt: membership.supplier.updatedAt,
+    }))
+  }
+
   async publicProfile(supplierId: string) {
     const supplier = await this.prisma.supplier.findUnique({
       where: { id: supplierId, status: 'APPROVED' },

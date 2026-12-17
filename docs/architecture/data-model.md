@@ -1,9 +1,9 @@
 # Modelo de dados lógico e físico
 
-Estado: IN_PROGRESS (S1–S6 implementadas e validadas em `backend/prisma/schema.prisma`; S7 UI pendente).  
-Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `sprint_06_reports_and_moderation`.
+Estado: IN_PROGRESS (S1–S7 implementadas e validadas em `backend/prisma/schema.prisma`; S8 hardening/recuperação pendente).  
+Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `sprint_07_maintenance_setting`.
 
-## Implementado em Prisma / PostgreSQL (S1–S6)
+## Implementado em Prisma / PostgreSQL (S1–S7)
 
 - **Identidade e autorização (S1):** `users`, `user_sessions`, `roles`, `permissions`, `user_roles`, `role_permissions`, `audit_logs`.
 - **Catálogo e geografia (S2):** `categories`, `units_of_measure`, `products`, `product_requests`, `administrative_locations`.
@@ -20,9 +20,11 @@ Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `spri
   - enums `ReportReason`, `ReportStatus`, `ReportSeverity`, `InvestigationStatus`, `ReportResponseAuthorType`, `ReportResponseType`, `ModerationActionType`, `NotificationType`;
   - `reports`, `report_evidence` (ligada a `stored_files` com `ON DELETE RESTRICT`), `investigations` (índice único parcial `investigations_one_active_per_report_idx` `WHERE is_active = true`), `report_responses`, `moderation_actions` e `notifications`;
   - `report_evidence`, `report_responses` e `moderation_actions` protegidas contra `UPDATE` por trigger PostgreSQL `BEFORE UPDATE` (`prevent_moderation_history_update`) e preservação dos 3 índices GIN `pg_trgm`.
+- **Manutenção e operação (S7 — migração `20261217150151_sprint_07_maintenance_setting`):**
+  - `maintenance_settings` (`id`, `enabled`, `message`, `estimated_end_at`, `updated_by_id`, `created_at`, `updated_at`) com preservação dos 3 índices GIN `pg_trgm`.
 
-## Domínios pendentes (S7+)
+## Domínios pendentes (S8+)
 
-- Extensões de preferências/canais de notificações e interfaces públicas/fornecedores/administrativas (S7).
+- Auditoria avançada, backups/recuperação e observabilidade detalhada (S8–S9).
 
 UUID é o identificador técnico padrão e 3FN é aplicada ao modelo transaccional.

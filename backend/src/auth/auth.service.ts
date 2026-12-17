@@ -26,7 +26,9 @@ export interface LoginResult {
   expiresAt: Date
 }
 
-export type PublicUser = Pick<User, 'id' | 'email' | 'fullName' | 'status'>
+export type PublicUser = Pick<User, 'id' | 'email' | 'fullName' | 'status'> & {
+  roles?: string[]
+}
 
 @Injectable()
 export class AuthService {
@@ -80,7 +82,16 @@ export class AuthService {
 
   async login(input: LoginInput): Promise<LoginResult> {
     const email = this.normalizeEmail(input.email)
-    const user = await this.prisma.user.findUnique({ where: { email } })
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      include: {
+        roles: {
+          include: {
+            role: { select: { code: true } },
+          },
+        },
+      },
+    })
     const passwordMatches = user
       ? await this.passwordService.verify(input.password, user.passwordHash)
       : false
@@ -112,8 +123,16 @@ export class AuthService {
       })
     })
 
+    const roles =
+      (user as { roles?: Array<{ role?: { code: string } }> }).roles
+        ?.map((entry) => entry.role?.code)
+        .filter((code): code is string => Boolean(code)) ?? []
+
     return {
-      user: this.toPublicUser(user),
+      user: {
+        ...this.toPublicUser(user),
+        roles,
+      },
       sessionToken,
       expiresAt,
     }

@@ -16,6 +16,8 @@ import { CreateProductDto } from './dto/create-product.dto'
 import { CreateSalesModalityDto } from './dto/create-sales-modality.dto'
 import { CreateUnitDto } from './dto/create-unit.dto'
 import { ReviewProductRequestDto } from './dto/review-product-request.dto'
+import { UpdateCategoryDto } from './dto/update-category.dto'
+import { UpdateProductDto } from './dto/update-product.dto'
 
 @Injectable()
 export class CatalogService {
@@ -135,6 +137,92 @@ export class CatalogService {
       }
       await this.audit(tx, actorUserId, 'CATALOG_PRODUCT_CREATED', 'PRODUCT', product.id, input)
       return product
+    })
+  }
+
+  async updateCategory(actorUserId: string, categoryId: string, input: UpdateCategoryDto) {
+    await this.assertAdministrator(actorUserId)
+    const existing = await this.prisma.category.findUnique({ where: { id: categoryId } })
+    if (!existing) throw new NotFoundException('Categoria não encontrada.')
+
+    const data: Prisma.CategoryUpdateInput = {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.slug !== undefined ? { slug: input.slug.trim() } : {}),
+      ...(input.description !== undefined ? { description: input.description.trim() } : {}),
+      ...(input.parentId !== undefined
+        ? input.parentId === null
+          ? { parent: { disconnect: true } }
+          : { parent: { connect: { id: input.parentId } } }
+        : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    }
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('Indique pelo menos uma alteração.')
+    }
+    if (input.parentId === categoryId) {
+      throw new BadRequestException('Uma categoria não pode ser pai de si mesma.')
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      let updated
+      try {
+        updated = await tx.category.update({ where: { id: categoryId }, data })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe uma categoria com este slug.',
+          foreignKey: 'Categoria pai inválida.',
+        })
+      }
+      await this.audit(
+        tx,
+        actorUserId,
+        'CATALOG_CATEGORY_UPDATED',
+        'CATEGORY',
+        categoryId,
+        input,
+        existing,
+      )
+      return updated
+    })
+  }
+
+  async updateProduct(actorUserId: string, productId: string, input: UpdateProductDto) {
+    await this.assertAdministrator(actorUserId)
+    const existing = await this.prisma.product.findUnique({ where: { id: productId } })
+    if (!existing) throw new NotFoundException('Produto não encontrado.')
+
+    const data: Prisma.ProductUpdateInput = {
+      ...(input.categoryId !== undefined ? { category: { connect: { id: input.categoryId } } } : {}),
+      ...(input.unitId !== undefined
+        ? input.unitId === null
+          ? { unit: { disconnect: true } }
+          : { unit: { connect: { id: input.unitId } } }
+        : {}),
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.slug !== undefined ? { slug: input.slug.trim() } : {}),
+      ...(input.description !== undefined ? { description: input.description.trim() } : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+    }
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('Indique pelo menos uma alteração.')
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      let updated
+      try {
+        updated = await tx.product.update({
+          where: { id: productId },
+          data,
+          include: { category: true, unit: true },
+        })
+      } catch (error) {
+        mapPrismaConstraintError(error, {
+          unique: 'Já existe um produto com este slug.',
+          foreignKey: 'Categoria ou unidade de medida inválida.',
+        })
+      }
+      await this.audit(tx, actorUserId, 'CATALOG_PRODUCT_UPDATED', 'PRODUCT', productId, input, existing)
+      return updated
     })
   }
 
