@@ -103,6 +103,81 @@ enum VerificationDecisionType {
   REOPEN
 }
 
+enum ReportReason {
+  FALSE_OR_MISLEADING_INFO
+  IMPERSONATION_OR_FRAUD
+  INACTIVE_OR_UNREACHABLE
+  FOOD_SAFETY_OR_QUALITY
+  PROHIBITED_OR_ILLEGAL_PRODUCT
+  PRICE_OR_ORIGIN_MISREPRESENTATION
+  ABUSE_OR_HARASSMENT
+  OTHER
+}
+
+enum ReportStatus {
+  SUBMITTED
+  TRIAGED
+  UNDER_INVESTIGATION
+  AWAITING_RESPONSE
+  RESOLVED
+  DISMISSED
+  DUPLICATE
+  ABUSIVE
+  CLOSED
+}
+
+enum ReportSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum InvestigationStatus {
+  OPEN
+  PAUSED
+  CONCLUDED
+  CANCELLED
+}
+
+enum ReportResponseAuthorType {
+  REPORTER
+  SUPPLIER
+  MODERATOR
+}
+
+enum ReportResponseType {
+  CLARIFICATION_REQUEST
+  SUPPLIER_RESPONSE
+  REPORTER_FOLLOW_UP
+  MODERATOR_NOTE
+}
+
+enum ModerationActionType {
+  TRIAGE
+  START_INVESTIGATION
+  PAUSE_INVESTIGATION
+  RESUME_INVESTIGATION
+  REQUEST_RESPONSE
+  NO_ACTION
+  WARNING
+  REQUEST_CORRECTION
+  SUSPEND_SUPPLIER
+  REACTIVATE_SUPPLIER
+  DISMISS
+  MARK_DUPLICATE
+  MARK_ABUSIVE
+  CLOSE
+}
+
+enum NotificationType {
+  REPORT_RECEIVED
+  RESPONSE_REQUESTED
+  REPORT_DECIDED
+  SUPPLIER_SUSPENDED
+  SUPPLIER_REACTIVATED
+}
+
 model User {
   id                      String               @id @default(uuid()) @db.Uuid
   email                   String               @unique @db.VarChar(320)
@@ -126,6 +201,13 @@ model User {
   submittedVerificationDocs    VerificationDocument[]               @relation("VerificationDocumentSubmitter")
   verificationChecks           VerificationCheck[]                  @relation("VerificationCheckActor")
   verificationDecisions        VerificationDecision[]               @relation("VerificationDecisionActor")
+  submittedReports             Report[]                             @relation("ReportReporter")
+  assignedReports              Report[]                             @relation("ReportAssignee")
+  submittedReportEvidence      ReportEvidence[]                     @relation("ReportEvidenceSubmitter")
+  assignedInvestigations       Investigation[]                      @relation("InvestigationAssignee")
+  reportResponses              ReportResponse[]                     @relation("ReportResponseAuthor")
+  moderationActions            ModerationAction[]                   @relation("ModerationActionActor")
+  notifications                Notification[]                       @relation("NotificationRecipient")
 
   @@map("users")
 }
@@ -199,6 +281,9 @@ model Supplier {
   changeRequests    SupplierChangeRequest[] @relation("SupplierChangeRequests")
   offers            SupplierProduct[]
   verificationCases VerificationCase[]
+  reports           Report[]
+  moderationActions ModerationAction[]
+  notifications     Notification[]
 
   @@index([status, displayName])
   @@map("suppliers")
@@ -519,6 +604,7 @@ model StoredFile {
   deletedAt              DateTime?              @map("deleted_at")
   createdBy              User?                  @relation(fields: [createdById], references: [id], onDelete: SetNull)
   verificationDocuments  VerificationDocument[]
+  reportEvidence         ReportEvidence[]
 
   @@index([createdAt])
   @@map("stored_files")
@@ -598,4 +684,144 @@ model VerificationDecision {
 
   @@index([verificationCaseId, decidedAt])
   @@map("verification_decisions")
+}
+
+model Report {
+  id                 String           @id @default(uuid()) @db.Uuid
+  reporterId         String           @map("reporter_id") @db.Uuid
+  supplierId         String           @map("supplier_id") @db.Uuid
+  reason             ReportReason
+  description        String           @db.VarChar(2000)
+  severity           ReportSeverity   @default(MEDIUM)
+  status             ReportStatus     @default(SUBMITTED)
+  assignedToId       String?          @map("assigned_to_id") @db.Uuid
+  dedupeKey          String           @map("dedupe_key") @db.VarChar(64)
+  cooldownUntil      DateTime         @map("cooldown_until")
+  duplicateOfId      String?          @map("duplicate_of_id") @db.Uuid
+  moderatorSummary   String?          @map("moderator_summary") @db.VarChar(1000)
+  resolutionSummary  String?          @map("resolution_summary") @db.VarChar(1000)
+  supplierNotifiedAt DateTime?        @map("supplier_notified_at")
+  submittedAt        DateTime         @default(now()) @map("submitted_at")
+  triagedAt          DateTime?        @map("triaged_at")
+  resolvedAt         DateTime?        @map("resolved_at")
+  closedAt           DateTime?        @map("closed_at")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+  reporter           User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  supplier           Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  assignedTo         User?            @relation("ReportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  duplicateOf        Report?          @relation("ReportDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates         Report[]         @relation("ReportDuplicates")
+  evidence           ReportEvidence[]
+  investigations     Investigation[]
+  responses          ReportResponse[]
+  moderationActions  ModerationAction[]
+  notifications      Notification[]
+
+  @@index([reporterId, createdAt(sort: Desc)])
+  @@index([supplierId, status, createdAt(sort: Desc)])
+  @@index([status, severity, createdAt])
+  @@index([assignedToId, status])
+  @@index([dedupeKey, status])
+  @@index([reporterId, supplierId, reason, cooldownUntil(sort: Desc)])
+  @@map("reports")
+}
+
+model ReportEvidence {
+  id            String     @id @default(uuid()) @db.Uuid
+  reportId      String     @map("report_id") @db.Uuid
+  storedFileId  String     @map("stored_file_id") @db.Uuid
+  submittedById String     @map("submitted_by_id") @db.Uuid
+  description   String?    @db.VarChar(500)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  report        Report     @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  storedFile    StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  submittedBy   User       @relation("ReportEvidenceSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@index([storedFileId])
+  @@map("report_evidence")
+}
+
+model Investigation {
+  id                String              @id @default(uuid()) @db.Uuid
+  reportId          String              @map("report_id") @db.Uuid
+  assignedToId      String?             @map("assigned_to_id") @db.Uuid
+  status            InvestigationStatus @default(OPEN)
+  isActive          Boolean             @default(true) @map("is_active")
+  summary           String?             @db.VarChar(1500)
+  outcome           String?             @db.VarChar(500)
+  openedAt          DateTime            @default(now()) @map("opened_at")
+  pausedAt          DateTime?           @map("paused_at")
+  concludedAt       DateTime?           @map("concluded_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  report            Report              @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  assignedTo        User?               @relation("InvestigationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  responses         ReportResponse[]
+  moderationActions ModerationAction[]
+
+  @@index([reportId, isActive, createdAt])
+  @@map("investigations")
+}
+
+model ReportResponse {
+  id              String                   @id @default(uuid()) @db.Uuid
+  reportId        String                   @map("report_id") @db.Uuid
+  investigationId String?                  @map("investigation_id") @db.Uuid
+  authorUserId    String                   @map("author_user_id") @db.Uuid
+  authorType      ReportResponseAuthorType @map("author_type")
+  responseType    ReportResponseType       @map("response_type")
+  body            String                   @db.VarChar(2000)
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  report          Report                   @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  investigation   Investigation?           @relation(fields: [investigationId], references: [id], onDelete: Restrict)
+  author          User                     @relation("ReportResponseAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@map("report_responses")
+}
+
+model ModerationAction {
+  id                 String               @id @default(uuid()) @db.Uuid
+  reportId           String?              @map("report_id") @db.Uuid
+  investigationId    String?              @map("investigation_id") @db.Uuid
+  supplierId         String               @map("supplier_id") @db.Uuid
+  actedById          String               @map("acted_by_id") @db.Uuid
+  actionType         ModerationActionType @map("action_type")
+  fromReportStatus   ReportStatus?        @map("from_report_status")
+  toReportStatus     ReportStatus?        @map("to_report_status")
+  fromSupplierStatus SupplierStatus?      @map("from_supplier_status")
+  toSupplierStatus   SupplierStatus?      @map("to_supplier_status")
+  reason             String               @db.VarChar(1000)
+  metadata           Json?
+  createdAt          DateTime             @default(now()) @map("created_at")
+  report             Report?              @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  investigation      Investigation?       @relation(fields: [investigationId], references: [id], onDelete: Restrict)
+  supplier           Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  actedBy            User                 @relation("ModerationActionActor", fields: [actedById], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@index([supplierId, createdAt(sort: Desc)])
+  @@map("moderation_actions")
+}
+
+model Notification {
+  id              String           @id @default(uuid()) @db.Uuid
+  recipientUserId String           @map("recipient_user_id") @db.Uuid
+  type            NotificationType
+  reportId        String?          @map("report_id") @db.Uuid
+  supplierId      String?          @map("supplier_id") @db.Uuid
+  title           String           @db.VarChar(160)
+  body            String           @db.VarChar(1000)
+  isRead          Boolean          @default(false) @map("is_read")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  readAt          DateTime?        @map("read_at")
+  recipient       User             @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  report          Report?          @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@index([recipientUserId, isRead, createdAt(sort: Desc)])
+  @@index([recipientUserId, createdAt(sort: Desc)])
+  @@map("notifications")
 }

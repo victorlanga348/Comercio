@@ -1,9 +1,9 @@
 # Modelo de dados lógico e físico
 
-Estado: IN_PROGRESS (S1–S5 implementadas em `backend/prisma/schema.prisma`; S6 pendente).  
-Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `sprint_05_verification`.
+Estado: IN_PROGRESS (S1–S6 implementadas e validadas em `backend/prisma/schema.prisma`; S7 UI pendente).  
+Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `sprint_06_reports_and_moderation`.
 
-## Implementado em Prisma / PostgreSQL (S1–S5)
+## Implementado em Prisma / PostgreSQL (S1–S6)
 
 - **Identidade e autorização (S1):** `users`, `user_sessions`, `roles`, `permissions`, `user_roles`, `role_permissions`, `audit_logs`.
 - **Catálogo e geografia (S2):** `categories`, `units_of_measure`, `products`, `product_requests`, `administrative_locations`.
@@ -16,9 +16,13 @@ Origem: Etapa 14, tabela de domínios e migrações `sprint_01_identity` a `spri
   - enums `VerificationStatus`, `VerificationDocumentType`, `VerificationCheckResult`, `VerificationDecisionType`;
   - `stored_files` (`storage_key` UUID único, `checksum_sha256`, `mime_type`, `size_bytes`);
   - `verification_cases` (com índice único parcial `verification_cases_one_active_per_supplier_idx` garantindo no máximo 1 caso activo `WHERE is_active = true`), `verification_documents`, `verification_checks` e `verification_decisions` (protegidas contra `UPDATE` por trigger PostgreSQL `BEFORE UPDATE`, preservando `ON DELETE CASCADE`, e restaurando os 3 índices GIN `pg_trgm` condicionais).
+- **Denúncias, moderação e notificações mínimas (S6 — migração `20261216213728_sprint_06_reports_and_moderation`):**
+  - enums `ReportReason`, `ReportStatus`, `ReportSeverity`, `InvestigationStatus`, `ReportResponseAuthorType`, `ReportResponseType`, `ModerationActionType`, `NotificationType`;
+  - `reports`, `report_evidence` (ligada a `stored_files` com `ON DELETE RESTRICT`), `investigations` (índice único parcial `investigations_one_active_per_report_idx` `WHERE is_active = true`), `report_responses`, `moderation_actions` e `notifications`;
+  - `report_evidence`, `report_responses` e `moderation_actions` protegidas contra `UPDATE` por trigger PostgreSQL `BEFORE UPDATE` (`prevent_moderation_history_update`) e preservação dos 3 índices GIN `pg_trgm`.
 
-## Domínios pendentes (S6–S7)
+## Domínios pendentes (S7+)
 
-- Denúncias, moderação e notificações: `reports`, `report_evidence`, `investigations`, `report_responses`, `moderation_actions`, `notifications` (S6–S7).
+- Extensões de preferências/canais de notificações e interfaces públicas/fornecedores/administrativas (S7).
 
 UUID é o identificador técnico padrão e 3FN é aplicada ao modelo transaccional.

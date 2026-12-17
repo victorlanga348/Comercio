@@ -87,9 +87,12 @@ function matchesMagicBytes(buffer: Buffer, mimeType: AllowedVerificationMimeType
   return false
 }
 
-export function validateVerificationUpload(file: UploadedVerificationFile | undefined): void {
+export function validatePrivateUpload(
+  file: UploadedVerificationFile | undefined,
+  label = 'verificação',
+): void {
   if (!file || !Buffer.isBuffer(file.buffer)) {
-    throw new BadRequestException('Ficheiro de verificação obrigatório.')
+    throw new BadRequestException(`Ficheiro de ${label} obrigatório.`)
   }
   if (file.size <= 0 || file.buffer.length <= 0) {
     throw new BadRequestException('O ficheiro não pode estar vazio.')
@@ -111,4 +114,12 @@ export function validateVerificationUpload(file: UploadedVerificationFile | unde
   if (!matchesMagicBytes(file.buffer, normalizedMime as AllowedVerificationMimeType)) {
     throw new BadRequestException('O conteúdo do ficheiro não corresponde ao tipo MIME declarado.')
   }
+}
+
+export function validateVerificationUpload(file: UploadedVerificationFile | undefined): void {
+  validatePrivateUpload(file, 'verificação')
+}
+
+export function validateReportEvidenceUpload(file: UploadedVerificationFile | undefined): void {
+  validatePrivateUpload(file, 'evidência')
 }

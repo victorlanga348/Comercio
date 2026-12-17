@@ -19,9 +19,10 @@ Origem: pendências das secções 23–24 e fases do roadmap.
 | S3-T006 | Fecho | Hardening HTTP/CSRF/transacções, ESLint, Docker (`npm ci` + healthcheck) e sincronização documental pré-S4. | S3-T001–S3-T005 | DONE — proprietário validou em 2026-12-16 |
 | S4-T001–S4-T007 | Sprint 4 | Ofertas, origem declarada/verificada, disponibilidade com histórico, CRUD de unidades/modalidades/instalações/áreas e pesquisa pública paginada. | S3-T006 | DONE — proprietário validou em 2026-12-16 |
 | S5-T001–S5-T008 | Sprint 5 | Verificação documental privada, casos, checks/decisões, reabertura crítica e projecção pública com aviso. | S4-T001–S4-T007 | DONE — proprietário validou em 2026-12-16 |
+| S6-T001–S6-T010 | Sprint 6 | Denúncias autenticadas, evidências privadas, investigação, respostas, moderação, suspensão/reactivação, controlo de abuso e notificações internas. | S5-T001–S5-T008 | DONE — proprietário validou em 2026-12-17 |
 | TASK-004 | Backend | Módulos de fornecedores, catálogo, ofertas e origem. | TASK-002 | DONE — S2/S3/S4 validadas pelo proprietário em 2026-12-16 |
 | TASK-005 | Frontend | Pesquisa pública, filtros e perfis responsivos. | TASK-004 | BACKLOG |
-| TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | IN_PROGRESS — verificação S5 DONE; denúncias e moderação na S6 |
+| TASK-006 | Backend | Verificação, denúncias, moderação e auditoria. | TASK-003/TASK-004 | DONE — verificação S5 e denúncias/moderação S6 validadas em 2026-12-17 |
 | TASK-007 | Operação | Object storage público/privado, ambientes e pipeline. | TASK-002 | BACKLOG |
 | TASK-008 | Qualidade | Testes funcional, integração, segurança (inclui timing oracle no login, rate limit distribuído e auditoria formal), integridade e recuperação. | TASK-004–007 | BACKLOG |
 | TASK-009 | Produto | Termos, privacidade, critérios e suporte. | validação legal | BLOCKED |

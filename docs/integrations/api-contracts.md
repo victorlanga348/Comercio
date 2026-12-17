@@ -1,14 +1,14 @@
 # Contratos de API
 
-Estado: IMPLEMENTED_PARTIAL (S1–S5 implementadas no prefixo `/api`; S6–S7 pendentes).  
-Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S5.
+Estado: IMPLEMENTED_PARTIAL (S1–S6 implementadas no prefixo `/api`; S7 pendente).  
+Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S6.
 
 ## Convenções gerais
 
 - Prefixo global: `/api`.
 - Autenticação: cookie `HttpOnly` (`directorio_session`, `SameSite=Lax`, `Secure` em produção).
 - Mutações autenticadas exigem `Origin`/`Referer` autorizado (`CsrfOriginGuard`) e validação estrita de DTO (`whitelist: true`, `forbidNonWhitelisted: true`).
-- Erros de contrato padrão: `400` (validação/estado inválido), `401` (sessão ausente/inválida), `403` (sem permissão ou CSRF), `404` (não encontrado ou recurso privado oculto), `409` (conflito de unicidade/estado).
+- `401` (sessão ausente/inválida), `403` (sem permissão ou CSRF), `404` (não encontrado ou recurso privado oculto), `409` (conflito de unicidade/estado/duplicação/cooldown), `429` (limite de frequência excedido).
 
 ## Endpoints S1–S3 (implementados)
 
@@ -60,3 +60,14 @@ Origem: arquitectura REST/JSON, RF01–RF20 e entregas S1–S5.
 - `POST /api/verification/cases/:caseId/decide` — regista decisão formal (`APPROVE`, `REJECT`, `REQUEST_UPDATE`, `SUSPEND`, `REOPEN`) com `reason` obrigatório e bloqueio `FOR UPDATE`.
 - `GET /api/verification/documents/:documentId/download` — descarga autenticada (`ADMIN`/`MODERATOR` ou `OWNER`/`MANAGER` do fornecedor) com `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`.
 - Projecção pública (`GET /api/suppliers/:supplierId`, `GET /api/public/offers/:offerId`, `GET /api/public/search`): inclui `verification: { status, verifiedAt, disclaimer }` sem documentos, motivos internos, checks ou chaves de storage.
+
+## Endpoints S6 (implementados)
+
+- `POST /api/reports` — submissão autenticada (`401` sem sessão) com `supplierId`, `reason`, `description` e `severity?`; controlo atómico de rate limit (`5/h` → `429`), duplicação activa (`409`) e cooldown de `24 h` (`409`).
+- `GET /api/reports/mine` e `GET /api/reports/:reportId` — consulta estritamente isolada por actor (`REPORTER` sem notas/justificações internas, resumos dirigidos ao fornecedor, respostas brutas do fornecedor ou identidade de moderadores; `SUPPLIER` `OWNER`/`MANAGER` apenas se `supplierNotifiedAt IS NOT NULL` sem identidade do denunciante, descrição bruta, justificações internas ou evidências; `MODERATOR`/`ADMIN` com visão completa e `reusedInOtherReportsCount`; outros → `404`).
+- `POST /api/reports/:reportId/evidence` e `GET /api/reports/:reportId/evidence/:evidenceId/download` — até 5 anexos privados (`5 MB`, `PDF`/`JPEG`/`PNG`, magic bytes + SHA-256) e descarga autenticada apenas por `reporter` ou `MODERATOR`/`ADMIN` com `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store` (`SUPPLIER` → `404`).
+- `GET /api/suppliers/:supplierId/reports` — lista denúncias notificadas para `OWNER`/`MANAGER` (sanitizadas) ou todas para `MODERATOR`/`ADMIN`.
+- `POST /api/reports/:reportId/responses` — resposta do fornecedor (`AWAITING_RESPONSE → UNDER_INVESTIGATION`) ou comentário complementar do denunciante enquanto activo.
+- `GET /api/moderation/reports`, `GET /api/moderation/reports/:reportId`, `POST /api/moderation/reports/:reportId/triage`, `POST /api/moderation/reports/:reportId/investigation`, `POST /api/moderation/reports/:reportId/request-response`, `POST /api/moderation/reports/:reportId/decide`, `POST /api/moderation/reports/:reportId/close`, `GET /api/moderation/reports/:reportId/evidence/:evidenceId/download` — gestão transaccional (`MODERATOR`/`ADMIN`) com bloqueio `FOR UPDATE`, histórico imutável (`ModerationAction` + `AuditLog`) e impacto documental opcional (`NONE` | `SUSPEND_VERIFICATION` | `REOPEN_VERIFICATION`).
+- `POST /api/moderation/suppliers/:supplierId/suspend` (`MODERATOR`/`ADMIN`) e `POST /api/moderation/suppliers/:supplierId/reactivate` (apenas `ADMIN`) — suspensão/reactivação operacional sem apagar dados.
+- `GET /api/notifications` e `POST /api/notifications/:notificationId/read` — consulta e marcação de leitura isoladas por `recipientUserId`.

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module'
 import { CsrfOriginGuard } from './auth/csrf-origin.guard'
 import { CatalogModule } from './catalog/catalog.module'
 import { HealthModule } from './health/health.module'
+import { ModerationModule } from './moderation/moderation.module'
 import { OffersModule } from './offers/offers.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { SearchModule } from './search/search.module'
@@ -23,6 +24,7 @@ import { VerificationModule } from './verification/verification.module'
     SearchModule,
     StorageModule,
     VerificationModule,
+    ModerationModule,
     HealthModule,
   ],
   providers: [

@@ -480,6 +480,57 @@ export class VerificationService {
     supplierId: string,
     reason: string,
   ): Promise<void> {
+    await this.transitionActiveCaseInTx(
+      tx,
+      actorUserId,
+      supplierId,
+      'REOPEN',
+      ['VERIFIED', 'UNDER_REVIEW', 'DOCUMENTS_SUBMITTED'],
+      reason,
+      'VERIFICATION_CASE_REOPENED',
+    )
+  }
+
+  async applyModerationImpactInTx(
+    tx: Prisma.TransactionClient,
+    actorUserId: string,
+    supplierId: string,
+    impact: 'SUSPEND_VERIFICATION' | 'REOPEN_VERIFICATION',
+    reason: string,
+  ): Promise<void> {
+    if (impact === 'SUSPEND_VERIFICATION') {
+      await this.transitionActiveCaseInTx(
+        tx,
+        actorUserId,
+        supplierId,
+        'SUSPEND',
+        ['DOCUMENTS_SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'PENDING_UPDATE'],
+        reason,
+        'VERIFICATION_DECISION_SUSPEND',
+      )
+      return
+    }
+
+    await this.transitionActiveCaseInTx(
+      tx,
+      actorUserId,
+      supplierId,
+      'REOPEN',
+      ['VERIFIED', 'UNDER_REVIEW', 'DOCUMENTS_SUBMITTED'],
+      reason,
+      'VERIFICATION_CASE_REOPENED',
+    )
+  }
+
+  private async transitionActiveCaseInTx(
+    tx: Prisma.TransactionClient,
+    actorUserId: string,
+    supplierId: string,
+    decisionType: 'SUSPEND' | 'REOPEN',
+    allowedCurrentStatuses: VerificationStatus[],
+    reason: string,
+    auditAction: string,
+  ): Promise<void> {
     const locked = await tx.$queryRaw<Array<{ id: string; status: VerificationStatus }>>`
       SELECT id, status
       FROM verification_cases
@@ -493,27 +544,27 @@ export class VerificationService {
     }
 
     const activeCase = locked[0]
-    if (!['VERIFIED', 'UNDER_REVIEW', 'DOCUMENTS_SUBMITTED'].includes(activeCase.status)) {
+    if (!allowedCurrentStatuses.includes(activeCase.status)) {
       return
     }
 
-    const nextStatus = assertVerificationTransition(activeCase.status, 'REOPEN')
+    const nextStatus = assertVerificationTransition(activeCase.status, decisionType)
     const now = new Date()
 
     await tx.verificationCase.update({
       where: { id: activeCase.id },
       data: {
         status: nextStatus,
-        reopenedAt: now,
-        reopenReason: reason,
         currentReason: reason,
+        ...(decisionType === 'SUSPEND' ? { resolvedAt: now } : {}),
+        ...(decisionType === 'REOPEN' ? { reopenedAt: now, reopenReason: reason } : {}),
       },
     })
 
     await tx.verificationDecision.create({
       data: {
         verificationCaseId: activeCase.id,
-        decisionType: 'REOPEN',
+        decisionType,
         fromStatus: activeCase.status,
         toStatus: nextStatus,
         reason,
@@ -525,7 +576,7 @@ export class VerificationService {
     await this.audit(
       tx,
       actorUserId,
-      'VERIFICATION_CASE_REOPENED',
+      auditAction,
       'VERIFICATION_CASE',
       activeCase.id,
       { status: nextStatus, reason },
